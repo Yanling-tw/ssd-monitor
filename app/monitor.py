@@ -1,0 +1,530 @@
+"""背景監測主程式。平常在睡覺，每 60 秒醒一次讀幾個計數器；檔案變動由 Windows 主動通知。
+
+絕不刪除、搬移任何檔案，也不停止任何程式。只寫自己資料夾裡的 data。
+絕不掃描整個磁碟：實測掃一次 C 槽目錄，就會讓 SSD 多寫約 400 MB。
+"""
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+import traceback
+from collections import defaultdict, deque
+from pathlib import Path
+
+import win
+from store import Store, day_of, day_start, hour_start
+from tracker import Tracker
+
+ROOT = Path(os.environ.get("SSDMON_ROOT") or Path(__file__).resolve().parent.parent)
+TICK = 60
+KEEP_SRC = 25
+OTHER = "其他零星檔案"
+PAGEFILE = "Windows 分頁檔（記憶體不夠用時寫入）"
+GB = 1e9
+# 設定名稱 → (預設, 最小, 最大, 每格, 單位, 標題, 說明)
+FIELDS = {
+    "大檔警報_GB": (2, 1, 10, 0.5, "GB", "大檔案", "監測的磁碟出現這麼大的新檔案時提醒"),
+    "資料夾一小時暴增警報_GB": (2, 1, 10, 0.5, "GB", "資料夾暴增", "一個資料夾一小時內變大這麼多時提醒"),
+    "C槽一小時寫入警報_GB": (10, 1, 50, 1, "GB", "SSD 每小時寫入", "最近一小時寫入超過這個量時提醒"),
+    "C槽一天寫入警報_GB": (60, 5, 300, 5, "GB", "SSD 每天寫入", "一天寫入超過這個量時提醒"),
+    "SSD溫度警報_攝氏": (70, 50, 85, 1, "°C", "SSD 溫度", "到達這個溫度時提醒"),
+    "SSD保固寫入量_TB": (110, 50, 5000, 10, "TB", "SSD 保固寫入量", "換 SSD 時才需要改，用來估算壽命"),
+    "紀錄保留天數": (90, 7, 365, 1, "天", "紀錄保留", "超過的舊紀錄會自動清掉"),
+    "多久存檔一次_分鐘": (30, 10, 60, 5, "分鐘", "存檔間隔", "越長越省硬碟，當機時最多少這段時間的紀錄"),
+}
+AI, DISKS = "允許AI查詢", "監測磁碟"
+DEFAULTS = {**{k: f[0] for k, f in FIELDS.items()}, AI: False, DISKS: []}  # 監測磁碟：空的代表全部
+ENDED = ("deleted", "replaced", "off", "reboot")  # 大檔已經不在的幾種狀態，之後不用再查
+
+
+def clean_config(user):
+    """只收認得的項目，超出範圍就拉回範圍內。"""
+    cfg = dict(DEFAULTS)
+    for k, f in FIELDS.items():
+        try:
+            v = float(user[k])
+            if v == v:
+                cfg[k] = min(f[2], max(f[1], v))
+        except (KeyError, TypeError, ValueError):
+            pass
+    cfg[AI] = user.get(AI) is True
+    if isinstance(user.get(DISKS), list):
+        cfg[DISKS] = [v for v in user[DISKS] if isinstance(v, str) and len(v) == 1 and "A" <= v <= "Z"]
+    return cfg
+
+
+def load_config(root=ROOT):
+    try:
+        return clean_config(json.loads((root / "設定.json").read_text("utf-8-sig")))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return dict(DEFAULTS)  # 設定檔壞了就用預設值
+
+
+def save_config(user, root=ROOT):
+    """只改有給的項目，其他維持原樣。"""
+    cfg = clean_config({**load_config(root), **user})
+    (root / "設定.json").write_text(json.dumps({k: int(v) if isinstance(v, float) and v == int(v) else v for k, v in cfg.items()},
+                                             ensure_ascii=False, indent=2), "utf-8")
+    return cfg
+
+
+def size_text(b):
+    return f"{b / GB:.1f} GB" if b >= GB else f"{b / 1e6:.0f} MB" if b >= 1e6 else f"{b / 1e3:.0f} KB"
+
+
+def clock(t):
+    return time.strftime("%m/%d %H:%M", time.localtime(t))
+
+
+def ext_name(ext, base=None):
+    """Chrome 擴充功能代號 → 名稱（只讀該擴充功能自己的說明檔）。"""
+    base = base or Path(os.environ["LOCALAPPDATA"]) / "Google/Chrome/User Data"
+    for d in base.glob(f"*/Extensions/{ext}/*/manifest.json"):
+        try:
+            m = json.loads(d.read_text("utf-8-sig"))
+            name = m.get("name", "")
+            if not name.startswith("__MSG_"):
+                return name
+            for loc in ("zh_TW", m.get("default_locale", "en"), "en"):
+                f = d.parent / "_locales" / loc / "messages.json"
+                if f.is_file():
+                    msgs = {k.lower(): v for k, v in json.loads(f.read_text("utf-8-sig")).items()}
+                    if name[6:-2].lower() in msgs:
+                        return msgs[name[6:-2].lower()]["message"]
+        except (OSError, ValueError, KeyError):
+            continue
+    return ""
+
+
+class Monitor:
+    def __init__(self, root=ROOT, cfg=None, api=win, popup=None, now=time.time):
+        self.root, self.api, self.now = root, api, now
+        self.cfg = cfg or load_config(root)
+        (root / "data").mkdir(exist_ok=True)
+        self.store = Store(root / "data" / "monitor.db")
+        found = api.volumes()
+        self.disks = [d for d in found if d["system"] or not self.cfg[DISKS] or d["vol"] in self.cfg[DISKS]]
+        self.vols = [d["vol"] for d in self.disks]
+        self.sys = self.vols[0]                  # 系統槽；每小時、每天的警報和健康度都看它
+        self.disk_name = "系統碟" if self.disks[0]["ssd"] is False else "SSD"
+        page = api.pagefile_volume()
+        self.page_vol = page if page in self.vols else None
+        self.lock = threading.Lock()
+        self.track = Tracker(self.cfg["大檔警報_GB"] * GB, self.who_uses, system=self.sys)
+        self.popup, self.pop_proc = popup, None
+        self.pending, self.new_alerts, self.new_bigs, self.new_gaps = [], [], [], []
+        self.roll = deque()                      # 最近 60 分鐘系統槽 (時間, 位元組)
+        self.fired = self.store.get("fired", {})  # 警報種類 → 上次時間，避免一直跳
+        self.surged = self.store.get("surged", {})
+        self.exts = self.store.get("exts", {})
+        self.status, self.told = {"overflow": 0, "errors": [], "page_minutes": 0, "page_over": 0}, set()
+        self.procs = api.processes()
+        self.proc_hour = defaultdict(int)
+        self.last = {v: api.disk_written(v) for v in self.vols}
+        self.pages = api.pagefile_pages()
+        self.smart = api.smart(self.sys)
+        t = now()
+        self.t_tick = self.t_flush = self.t_start = t
+        self.hour_ts = hour_start(t)
+        self.hour_bytes, self.hour_sec = dict.fromkeys(self.vols, 0), 0
+        self.bigs, self.big_changed = {}, set()  # 路徑 → 還在追蹤的大檔
+        self.base = {}                           # 重新啟動時，同一小時先前已記的量
+        self._resume(t)
+        self.day = day_of(t)
+        self.own0 = self.store.db.execute("SELECT written,cpu,sec FROM self WHERE day=?", (self.day,)).fetchone() or (0, 0, 0)
+        self.own_mark = (api.self_written(), time.process_time(), t)
+        self.wake = win.Event("urgent")
+
+    # ---- 啟動時接續上次紀錄 ----
+    def _resume(self, t):
+        s = self.store.get("state")
+        self.first = self.store.get("first", t)
+        boot = self.api.boot_time()
+        if s and t > s["time"]:
+            for v in self.vols:
+                if v not in s["disk"]:           # 這次才加入監測的磁碟
+                    continue
+                if abs(boot - s["boot"]) < 300:
+                    b = self.last[v] - s["disk"][v]
+                elif v == self.sys and self.smart and s.get("smart"):
+                    b = self.smart["written"] - s["smart"]
+                else:
+                    b = self.last[v]
+                if b > 0:
+                    self.new_gaps.append((int(s["time"]), int(t), v, int(b)))
+        for vol, b, vis, sec in self.store.db.execute("SELECT vol,bytes,visible,sec FROM hour WHERE ts=?", (self.hour_ts,)):
+            self.base[vol] = (b, vis, sec)
+        self.base_src = [tuple(r) for r in self.store.db.execute(
+            "SELECT vol,name,ext,folder,bytes,rewrites,top,prog,freed FROM src WHERE ts=?", (self.hour_ts,))]
+        self.base_proc = dict(self.store.db.execute("SELECT name,bytes FROM proc WHERE ts=?", (self.hour_ts,)))
+        for path, vol, size, fid, state, place in self.store.db.execute("SELECT path,vol,size,fid,state,place FROM big"):
+            if state not in ENDED and vol in self.vols:
+                self.bigs[path] = dict(vol=vol, size=size, fid=fid, state=state, place=place, gone=None)
+        self.track.watched.update((b["vol"], b["fid"]) for b in self.bigs.values() if b["fid"])
+        # 監測關閉期間不見的：只知道不見了，不知道何時
+        self.check_bigs(t, off="reboot" if s and boot > s["time"] + 60 else "off")
+        if self.new_gaps or self.big_changed or not s:
+            self.flush()
+
+    # ---- 大檔後來怎麼了 ----
+    def check_bigs(self, t, off=None, only=None):
+        """用檔案代號問 Windows 這個檔還在不在。only：{(磁碟, 代號): (時間, 大小)}，只查剛有動靜的。"""
+        for path, b in list(self.bigs.items()):
+            key = b["vol"], b["fid"]
+            if b["state"] in ENDED or only is not None and key not in only:
+                continue
+            r = self.api.locate(b["vol"], b["fid"], path)
+            if not r:
+                continue
+            state, place, size = r
+            place = "" if state == "here" else place
+            new = dict(b, state=state, place=place, size=b["size"] if size is None else size)
+            if state == "here" and not b["fid"]:
+                new["fid"] = self.api.file_id(path)
+                self.track.watched.add((b["vol"], new["fid"]))
+            if state in ENDED:
+                when, last = (only or {}).get(key, (t, 0))
+                new.update(state=off or state, gone=int(when), size=max(new["size"], last))
+                self.track.watched.discard(key)
+            if new != b:
+                self.bigs[path] = new
+                self.big_changed.add(path)
+
+    def reload(self):
+        """使用者在畫面上改了設定：立刻套用，改過的警報重新計算。"""
+        old, self.cfg = self.cfg, load_config(self.root)
+        self.track.big = self.cfg["大檔警報_GB"] * GB
+        for key, mark in (("C槽一小時寫入警報_GB", "hour"), ("C槽一天寫入警報_GB", "day_of"), ("SSD溫度警報_攝氏", "smart")):
+            if old[key] != self.cfg[key]:
+                self.fired.pop(mark, None)
+
+    # ---- 檔案變動 ----
+    def on_files(self, vol, events):
+        t = self.now()
+        with self.lock:
+            for act, name, size, fid, created in events:
+                self.track.event(vol, act, name, size, fid, created, t)
+            if self.track.big_found:
+                self.wake.set()
+
+    def on_overflow(self, vol):
+        self.status["overflow"] += 1
+
+    def on_error(self, vol, e):
+        self.status["errors"].append(f"{vol} 槽監看停止：{e}")
+        self.wake.set()
+
+    def who_uses(self, path):
+        """查「現在正開著這個檔的程式」。查不到就回空字串，不亂猜。"""
+        me = os.getpid()
+        names = {pid: v[0] for (pid, _), v in self.procs.items()}
+        pids = [p for p in self.api.pids_using(path) if p != me]
+        if any(p not in names for p in pids):
+            names.update({pid: v[0] for (pid, _), v in self.api.processes().items()})
+        found = {names.get(p, "") for p in pids} - {"", "System", "avp.exe", "MsMpEng.exe", "SearchIndexer.exe"}
+        return "、".join(sorted(found))
+
+    @staticmethod
+    def file_size(path):
+        try:
+            return os.stat(path).st_size
+        except OSError:
+            return None
+
+    def busy_writers(self, size):
+        """推測：最近一分鐘輸出量夠大的程式。"""
+        cur, got = self.api.processes(), defaultdict(int)
+        for key, (name, b, _) in cur.items():
+            got[name] += b - self.procs.get(key, (0, 0))[1]
+        top = [n for n, b in sorted(got.items(), key=lambda x: -x[1]) if b >= size * 0.8][:2]
+        return "、".join(top)
+
+    # ---- 每分鐘 ----
+    def tick(self):
+        t = self.now()
+        if t < self.t_tick:  # 時鐘被往回調
+            self.t_tick = t
+        if hour_start(t) != self.hour_ts:
+            self._close_hour(t)
+        delta = {}
+        for v in self.vols:
+            cur = self.api.disk_written(v)
+            delta[v] = max(0, cur - self.last[v])
+            self.last[v] = cur
+            self.hour_bytes[v] += delta[v]
+        self.hour_sec += min(t - self.t_tick, 2 * TICK)
+        pages = self.api.pagefile_pages()
+        out, self.pages = ((pages - self.pages) & 0xFFFFFFFF) * 4096, pages
+        # 計入的量不超過同一分鐘那個磁碟實際寫入；超過的次數留作驗證
+        real = delta.get(self.page_vol, 0)
+        self.status["page_minutes"] += out > 20e6
+        self.status["page_over"] += out > 20e6 and out > real * 1.1
+        with self.lock:
+            if out and real:
+                self.track.add_known(self.page_vol, PAGEFILE, self.page_vol + ":\\pagefile.sys", min(out, real))
+            self.track.check_open(t, self.file_size)
+            self.track.settle(t, self.api.still_there)
+            hits, self.track.watch_hits = self.track.watch_hits, {}
+            if self.track.big_found:
+                self.wake.set()
+        if hits:
+            self.check_bigs(t, only=hits)
+        self.roll.append((t, delta[self.sys]))
+        while self.roll and self.roll[0][0] <= t - 3600:
+            self.roll.popleft()
+        cur = self.api.processes()
+        for key, (name, b, _) in cur.items():
+            d = b - self.procs.get(key, (0, 0))[1]
+            if d > 0 and (key in self.procs or key[1] / 1e7 - win.EPOCH > self.t_start - 5):
+                self.proc_hour[name] += d
+        self.procs = cur
+        self.t_tick = t
+        self.check(t)
+        if day_of(t) != self.day:
+            self.store.prune(t, self.cfg["紀錄保留天數"])
+            self.day, self.own0 = day_of(t), (0, 0, 0)
+            self.own_mark = (self.api.self_written(), time.process_time(), t)
+        elif t - self.t_flush >= self.cfg["多久存檔一次_分鐘"] * 60:
+            self.flush()
+
+    def urgent(self):
+        """大檔出現時立刻處理，不等下一分鐘。"""
+        t = self.now()
+        with self.lock:
+            found, self.track.big_found = self.track.big_found, []
+        for b in found:
+            who = self.who_uses(b["path"]) or b["prog"]
+            guess = "" if who else self.busy_writers(b["size"])
+            prog = who or (guess and guess + "（推測）")
+            kind = "新的大檔" if b["new"] else "檔案一小時內暴增"
+            origin = who + "（寫入時正開著這個檔）" if who else guess + "（推測，依當時輸出量）" if guess else "查不出來"
+            self.new_bigs.append((b["path"], b["vol"], b["size"], int(b["created"]), prog, int(t), b["fid"]))
+            self.bigs[b["path"]] = dict(vol=b["vol"], size=b["size"], fid=b["fid"], state="here", place="", gone=None)
+            self.alert("big", f"{b['vol']} 槽出現{kind}：{size_text(b['size'])}",
+                       f"路徑：{b['path']}\n大小：{size_text(b['size'])}（可能還在變大）\n"
+                       f"建立時間：{clock(b['created'])}\n哪個程式：{origin}", t)
+        for e in self.status["errors"]:
+            if e not in self.told:
+                self.told.add(e)
+                self.alert("error", "監測有一部分停了", e + "\n請先執行「停止監測」，再執行「開始監測」。", t)
+        self.show()
+
+    # ---- 警報 ----
+    def once(self, kind, t, hours):
+        if t - self.fired.get(kind, 0) < hours * 3600:
+            return False
+        self.fired[kind] = t
+        return True
+
+    def alert(self, kind, title, body, t):
+        self.new_alerts.append((int(t), kind, title, body))
+        self.pending.append(dict(title=title, body=body))
+
+    def show(self):
+        """同時只開一個視窗；使用者不在時警報先累積，回來一次看完。"""
+        if self.pending and self.popup is not None and (self.pop_proc is None or self.pop_proc.poll() is not None):
+            items, self.pending = self.pending[-12:], []
+            self.pop_proc = self.popup(items)
+
+    def top_text(self, n=3):
+        with self.lock:
+            rows = self.merged_sources()
+        out = []
+        for vol, name, ext, folder, b, _, top, prog, _ in [r for r in rows if r[0] == self.sys and r[4] > 0][:n]:
+            label = self.label(name, ext)
+            out.append(f"・{label}：{size_text(b)}{'，程式 ' + prog if prog else ''}\n  {top or folder}")
+        with self.lock:
+            seen = self.track.visible[self.sys] + self.base.get(self.sys, (0, 0))[1]
+        real = self.hour_bytes[self.sys] + self.base.get(self.sys, (0,))[0]
+        if real > seen:
+            out.append(f"這個整點小時實際寫入 {size_text(real)}，其中 {size_text(real - seen)} 查不出是誰寫的。")
+        return "\n".join(out)
+
+    def label(self, name, ext):
+        return f"{name} 擴充功能「{self.exts.get(ext) or ext}」" if ext else name
+
+    def today_c(self, t):
+        d0 = day_start(t)
+        saved = self.store.db.execute("SELECT COALESCE(SUM(bytes),0) FROM hour WHERE vol=? AND ts>=? AND ts<?",
+                                      (self.sys, d0, self.hour_ts)).fetchone()[0]
+        return saved + self.base.get(self.sys, (0,))[0] + self.hour_bytes[self.sys] + self.store.gap_bytes(self.sys, d0, int(t))
+
+    def summary(self):
+        """右下角圖示上的字。"""
+        t = self.now()
+        return (f"硬碟監測：監測中\n{self.disk_name} 今天寫入 {size_text(self.today_c(t))}\n"
+                f"最近一小時 {size_text(sum(b for _, b in self.roll))}")
+
+    def check(self, t):
+        c = self.cfg
+        rolling = sum(b for _, b in self.roll)
+        if rolling > c["C槽一小時寫入警報_GB"] * GB and self.once("hour", t, 3):
+            self.alert("hour", f"{self.disk_name} 寫入異常：最近一小時寫了 {size_text(rolling)}",
+                       f"警報線是每小時 {c['C槽一小時寫入警報_GB']:g} GB。看得到的主要來源：\n{self.top_text()}", t)
+        if self.fired.get("day_of") != day_of(t):
+            total = self.today_c(t)
+            if total > c["C槽一天寫入警報_GB"] * GB:
+                self.fired["day_of"] = day_of(t)
+                self.alert("day", f"{self.disk_name} 今天已寫入 {size_text(total)}",
+                           f"警報線是每天 {c['C槽一天寫入警報_GB']:g} GB。這一小時的主要來源：\n{self.top_text()}", t)
+        today = day_of(t)
+        self.surged = {d: day for d, day in self.surged.items() if day == today}
+        with self.lock:
+            hits = self.track.surges(t, c["資料夾一小時暴增警報_GB"] * GB, self.surged)
+        for folder, b in hits:
+            self.surged[folder] = today
+            self.alert("surge", f"資料夾一小時內變大 {size_text(b)}",
+                       f"位置：{folder}\n這是很多檔案加起來的量（已扣掉刪除的）。\n同一個資料夾今天不會再提醒。", t)
+        s = self.smart
+        if s:
+            bad = []
+            if s["warning"]:
+                bad.append("SSD 自己回報有嚴重警告")
+            if s["temp"] >= c["SSD溫度警報_攝氏"]:
+                bad.append(f"溫度 {s['temp']}°C，偏高")
+            if s["spare"] <= s["spare_min"]:
+                bad.append(f"備用空間剩 {s['spare']}%，已到底線")
+            if s["used"] >= 90:
+                bad.append(f"磨損已用 {s['used']}%")
+            if s["errors"] > self.fired.get("errors_seen", 0):
+                bad.append(f"資料錯誤累計 {s['errors']} 次")
+                self.fired["errors_seen"] = s["errors"]
+            if bad and self.once("smart", t, 24):
+                self.alert("smart", "SSD 健康度需要注意", "\n".join(bad) + "\n建議先備份重要資料。", t)
+        own = self.own_usage(t)
+        if (own["written"] > 50e6 or own["rss"] > 150e6 or own["cpu"] > 0.03 * max(3600, own["sec"])) and self.once("self", t, 24):
+            self.alert("self", "監測工具自己用量超標",
+                       f"今天寫入 {size_text(own['written'])}，記憶體 {size_text(own['rss'])}，處理器 {own['cpu']:.0f} 秒。", t)
+        self.show()
+
+    # ---- 存檔 ----
+    def own_usage(self, t):
+        w0, c0, t0 = self.own_mark
+        rss = next((v[2] for (pid, _), v in self.procs.items() if pid == os.getpid()), 0)
+        return dict(written=self.own0[0] + self.api.self_written() - w0, cpu=self.own0[1] + time.process_time() - c0,
+                    sec=self.own0[2] + t - t0, rss=rss)
+
+    def merged_sources(self):
+        """目前這一小時的來源排行（含重新啟動前的部分）。呼叫前要先拿 lock。"""
+        rows = {}
+        for vol, name, ext, folder, b, rw, top, prog, freed in self.base_src:
+            rows[vol, name, ext or None, folder] = [b, rw, top, prog, freed]
+        for (vol, name, ext, folder), (b, rw, top, _, prog, freed) in self.track.hour.items():
+            r = rows.setdefault((vol, name, ext, folder), [0, 0, "", "", 0])
+            rows[vol, name, ext, folder] = [r[0] + b, r[1] + rw, top or r[2], prog or r[3], r[4] + freed]
+        return sorted(((*key, *v) for key, v in rows.items()), key=lambda r: (-r[4], -r[5]))
+
+    def _snapshot(self):
+        with self.lock:
+            rows, vis = self.merged_sources(), dict(self.track.visible)
+        src = []
+        for v in self.vols:
+            mine = [r for r in rows if r[0] == v and r[1] != OTHER]
+            rest = mine[KEEP_SRC:] + [r for r in rows if r[0] == v and r[1] == OTHER]
+            for n, r in enumerate(mine[:KEEP_SRC]):
+                ext = r[2]
+                if ext and not self.exts.get(ext):
+                    self.exts[ext] = ext_name(ext)
+                src.append((v, n, *r[1:]))
+            if rest:
+                src.append((v, KEEP_SRC, OTHER, None, "", sum(r[4] for r in rest), sum(r[5] for r in rest), "", "", sum(r[8] for r in rest)))
+        vols = {v: (self.hour_bytes[v] + self.base.get(v, (0, 0, 0))[0], vis.get(v, 0) + self.base.get(v, (0, 0, 0))[1],
+                    int(self.hour_sec + self.base.get(v, (0, 0, 0))[2])) for v in self.vols}
+        proc = defaultdict(int, self.base_proc)
+        for n, b in self.proc_hour.items():
+            proc[n] += b
+        return dict(vols=vols, src=src, proc=dict(sorted(proc.items(), key=lambda x: -x[1])[:12]))
+
+    def _close_hour(self, t):
+        self.flush()
+        with self.lock:
+            self.track.take_hour()
+        self.hour_ts, self.hour_sec = hour_start(t), 0
+        self.hour_bytes = dict.fromkeys(self.vols, 0)
+        self.proc_hour.clear()
+        self.base, self.base_src, self.base_proc = {}, [], {}
+
+    def flush(self):
+        t = self.now()
+        self.smart = self.api.smart(self.sys) or self.smart
+        if hasattr(self, "own_mark"):            # 啟動途中已經查過
+            self.check_bigs(t)
+        hours = {self.hour_ts: self._snapshot()}
+        own = self.own_usage(t) if hasattr(self, "own_mark") else None
+        kv = dict(state=dict(time=t, boot=self.api.boot_time(), disk=self.last, smart=self.smart and self.smart["written"]),
+                  fired=self.fired, surged=self.surged, exts=self.exts, smart_full=self.smart,
+                  status=dict(self.status, started=self.t_start), first=self.first, disks=self.disks)
+        self.store.flush(hours, kv, self.smart, self.new_alerts, self.new_bigs, self.new_gaps,
+                         own and (self.day, own["written"], own["cpu"], own["sec"], own["rss"]),
+                         [(b["state"], b["place"], b["size"], b["gone"], b["fid"], p) for p in self.big_changed for b in [self.bigs[p]]])
+        self.bigs = {p: b for p, b in self.bigs.items() if b["state"] not in ENDED}
+        self.big_changed.clear()
+        self.new_alerts, self.new_bigs, self.new_gaps = [], [], []
+        self.t_flush = t
+
+    def close(self):
+        self.tick()
+        self.flush()
+        self.store.close()
+
+
+def open_window():
+    subprocess.Popen([sys.executable, "-B", str(Path(__file__).resolve().parent / "app.py")],
+                     cwd=Path(__file__).resolve().parent, creationflags=0x08000020, close_fds=True)  # 0x20：畫面用一般優先權
+
+
+def main():
+    lock = win.single_instance()
+    if not lock:
+        return
+    from popup import show
+    from tray import Tray
+    win.low_priority()
+    m = Monitor(popup=show)
+    stop, save, saved, reload = (win.Event(n) for n in ("stop", "save", "saved", "reload"))
+    stop.reset()
+    for v in m.vols:
+        win.watch(v, m.on_files, m.on_overflow, m.on_error)
+    # 圖示壞掉不影響監測；原因會存進紀錄
+    tray = Tray(open_window, stop.set, lambda e: m.status.update(tray=str(e)))
+    try:
+        loop(m, tray, stop, save, saved, reload)
+    finally:
+        tray.close()
+
+
+def loop(m, tray, stop, save, saved, reload):
+    due = time.monotonic() + TICK
+    while True:
+        tray.say(m.summary())
+        r = win.wait_any((stop, save, m.wake, reload), due - time.monotonic())
+        if r == 0:
+            m.close()
+            return
+        if r == 1:
+            m.tick()
+            m.flush()
+            saved.set()
+        elif r == 2:
+            time.sleep(1)  # 把同時出現的幾個大檔合成一次警報
+            m.urgent()
+        elif r == 3:
+            m.reload()
+            m.tick()
+        else:
+            m.tick()
+            due = max(due + TICK, time.monotonic() + 1)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:  # noqa: BLE001 - 沒有視窗，錯誤要留下紀錄並告訴使用者
+        msg = traceback.format_exc()
+        (ROOT / "data").mkdir(exist_ok=True)
+        (ROOT / "data" / "error.log").write_text(time.strftime("%Y-%m-%d %H:%M:%S\n") + msg, "utf-8")
+        from popup import show
+        show([dict(title="硬碟監測意外停止", body="錯誤紀錄在 data\\error.log\n" + msg[-600:])], report=False)
+        sys.exit(1)

@@ -1,0 +1,20 @@
+# 個人資料與紀錄，絕對不要上傳
+data/
+設定.json
+重開機前數字.txt
+*.lnk
+*.db
+*.db-journal
+*.log
+
+# 測試與暫存
+tests/live/
+tests/live_delete/
+tests/tmp*/
+__pycache__/
+*.pyc
+
+# 只適合開發者自己電腦的核對工具
+tests/live_test.py
+tests/compare_on_off.py
+tests/verify_live.py
