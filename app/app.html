@@ -162,7 +162,7 @@ function draw(){
  const e=D&&D.live&&(D.status.errors||[]).length,ok=A.live&&!e;
  $("dot").className="dot"+(ok?" ok":"");$("live").textContent=ok?"監測執行中":e?"有一部分停了，請停止後再開始":"監測沒有在執行";
  $("power").textContent=A.live?"停止監測":"開始監測";$("power").className="btn"+(A.live?" soft":"");$("power").disabled=false;$("auto").checked=A.autostart;$("ai").checked=A.ai;diskRows();
- if(!D){$("tiles").replaceChildren(el("div",{class:"card glass"},"還沒有紀錄，請按「開始監測」。"));return}
+ if(!D){$("tiles").replaceChildren(el("div",{class:"card glass"},A.live?"另一個資料夾的硬碟監測正在執行。同時只能有一份在監測，請用那一份，或先停止它。":"還沒有紀錄，請按「開始監測」。"));return}
  disks();tiles();chart();src();
  $("alerts").replaceChildren(...(D.alerts.length?D.alerts.map(a=>el("div",{class:"al"},el("time",{},a.t),el("b",{},a.title),el("pre",{},a.body))):[el("p",{class:"sub"},"沒有警報。")]));
  $("big").replaceChildren(table([["檔案"],["大小","n"],["建立時間","n"],["現在的狀況"],["哪個程式"]],D.big.map(b=>[el("span",{class:"path"},b.path),size(b.size),b.created,stateCell(b),b.prog])));

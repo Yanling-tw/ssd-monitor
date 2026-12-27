@@ -2,9 +2,10 @@
 import ctypes
 import ctypes.wintypes as w
 import threading
-from pathlib import Path
 
-ICON = Path(__file__).resolve().parent / "icon.ico"
+from run import HERE
+
+ICON = HERE / "icon.ico"
 CLASS = "ssdmon-tray"
 CLICK, REFRESH = 0x8001, 0x8002          # 自訂訊息：圖示被點、文字要更新
 OPEN, STOP = 1, 2                        # 選單項目

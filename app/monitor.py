@@ -14,10 +14,10 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 import win
+from run import HERE, ROOT, command
 from store import Store, day_of, day_start, hour_start
 from tracker import Tracker
 
-ROOT = Path(os.environ.get("SSDMON_ROOT") or Path(__file__).resolve().parent.parent)
 TICK = 60
 KEEP_SRC = 25
 OTHER = "其他零星檔案"
@@ -471,20 +471,20 @@ class Monitor:
 
 
 def open_window():
-    subprocess.Popen([sys.executable, "-B", str(Path(__file__).resolve().parent / "app.py")],
-                     cwd=Path(__file__).resolve().parent, creationflags=0x08000020, close_fds=True)  # 0x20：畫面用一般優先權
+    subprocess.Popen(command("app"), cwd=HERE, creationflags=0x08000020, close_fds=True)  # 0x20：畫面用一般優先權
 
 
 def main():
     lock = win.single_instance()
     if not lock:
         return
+    stop = win.Event("stop")
+    stop.reset()  # 清掉以前留下的；要在啟動的一開始做，才不會漏掉啟動途中按的停止
     from popup import show
     from tray import Tray
     win.low_priority()
     m = Monitor(popup=show)
-    stop, save, saved, reload = (win.Event(n) for n in ("stop", "save", "saved", "reload"))
-    stop.reset()
+    save, saved, reload = (win.Event(n) for n in ("save", "saved", "reload"))
     for v in m.vols:
         win.watch(v, m.on_files, m.on_overflow, m.on_error)
     # 圖示壞掉不影響監測；原因會存進紀錄
@@ -518,7 +518,7 @@ def loop(m, tray, stop, save, saved, reload):
             due = max(due + TICK, time.monotonic() + 1)
 
 
-if __name__ == "__main__":
+def run():
     try:
         main()
     except Exception:  # noqa: BLE001 - 沒有視窗，錯誤要留下紀錄並告訴使用者
@@ -528,3 +528,7 @@ if __name__ == "__main__":
         from popup import show
         show([dict(title="硬碟監測意外停止", body="錯誤紀錄在 data\\error.log\n" + msg[-600:])], report=False)
         sys.exit(1)
+
+
+if __name__ == "__main__":
+    run()

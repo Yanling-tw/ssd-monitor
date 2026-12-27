@@ -10,7 +10,8 @@ import time
 
 import ctl
 import report
-from monitor import AI, ROOT, load_config
+from monitor import AI, load_config
+from run import ROOT
 
 MODERN = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")

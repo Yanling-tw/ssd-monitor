@@ -10,6 +10,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 import app  # noqa: E402
 import ctl  # noqa: E402
+import run as launch  # noqa: E402
 
 
 class AppTest(unittest.TestCase):
@@ -61,6 +62,15 @@ class AppTest(unittest.TestCase):
                 mock.patch.object(ctl.subprocess, "Popen", side_effect=[PermissionError(13, "x"), None]) as run:
             self.assertTrue(ctl.start())
         self.assertEqual([c.kwargs["creationflags"] for c in run.call_args_list], [0x01000008, 0x00000008])
+
+    def test_commands_for_both_editions(self):
+        """修改版用 Python 開 .py；打包版開自己，用參數分辨。"""
+        cmd = launch.command("monitor", quiet=True)
+        self.assertEqual((Path(cmd[0]).name, cmd[1], cmd[2]), ("pythonw.exe", "-B", str(launch.HERE / "monitor.py")))
+        self.assertEqual(ctl._command(), f'"{cmd[0]}" -B "{cmd[2]}"')
+        with mock.patch.object(launch, "PACKED", True), mock.patch.object(launch.sys, "executable", r"D:\a b\硬碟監測.exe"):
+            self.assertEqual(launch.command("app"), [r"D:\a b\硬碟監測.exe"])
+            self.assertEqual(ctl._command(), r'"D:\a b\硬碟監測.exe" --monitor')
 
 
 if __name__ == "__main__":

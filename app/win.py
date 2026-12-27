@@ -35,6 +35,7 @@ k.GetDriveTypeW.argtypes = [w.LPCWSTR]
 k.GetVolumeInformationW.argtypes = [w.LPCWSTR, _P, _D, _P, _P, _P, w.LPWSTR, _D]
 BAD = w.HANDLE(-1).value
 EPOCH = 11644473600
+PREFIX = "Local\\ssdmon-" + os.environ.get("SSDMON_TEST", "")  # 測試時換名字，才不會動到正在執行的監測
 
 
 def _open(path, access=0, flags=0):
@@ -273,7 +274,7 @@ class Event:
     """跨程式的喚醒訊號（不碰硬碟）。"""
 
     def __init__(self, name):
-        self.h = k.CreateEventW(None, False, False, "Local\\ssdmon-" + name)
+        self.h = k.CreateEventW(None, False, False, PREFIX + name)
 
     def set(self):
         k.SetEvent(self.h)
@@ -294,7 +295,7 @@ def wait_any(events, sec):
 
 def single_instance(name="monitor"):
     """搶到唯一執行權就回傳控制代碼，否則回傳 None。"""
-    h = k.CreateMutexW(None, False, "Local\\ssdmon-" + name)
+    h = k.CreateMutexW(None, False, PREFIX + name)
     if ctypes.get_last_error() == 183:
         k.CloseHandle(h)
         return None

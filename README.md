@@ -17,7 +17,7 @@
 ## 需要什麼
 
 - Windows 10 或 11（64 位元）。**目前只在 Windows 10 22H2 測過。**
-- [Python 3.11](https://www.python.org/downloads/) 以上，不用另外安裝任何套件。
+- 打包版不需要 Python。用原始碼執行的話，要 [Python 3.11](https://www.python.org/downloads/) 以上，不用另外安裝任何套件。
 - Edge 或 Chrome，用來顯示畫面。Windows 內建 Edge。
 
 不需要系統管理員權限。
@@ -25,7 +25,7 @@
 ## 怎麼用
 
 1. 下載這個專案，解壓縮到一個**固定的資料夾**。有傳統硬碟的話放那裡更好，紀錄就不會寫進 SSD。
-2. 雙擊 `硬碟監測.pyw`。
+2. 打包版雙擊 `硬碟監測.exe`；原始碼雙擊 `硬碟監測.pyw`。
 3. 按右上角「開始監測」。
 4. 到「設定」：
    - 把「SSD 保固寫入量」改成**你那顆 SSD 的規格**（包裝或官網寫的 TBW）。預設 110 TB 只是起始值，不改的話壽命估計會不準。
@@ -34,6 +34,8 @@
 右下角會出現藍紫色長條圖圖示。Windows 可能先把它收在「^」裡，拖出來就會一直顯示。
 
 更多說明在 [使用說明.txt](使用說明.txt)。
+
+打包版沒有數位簽章，防毒軟體或 Windows 可能會警告。不放心的話，可以直接用原始碼執行，或自己打包。
 
 ## 讓 AI 查詢（可不用）
 
@@ -45,6 +47,8 @@
    ```powershell
    claude mcp add --scope user ssd-monitor -- python -B "D:\ssd-monitor\app\mcp_server.py"
    ```
+
+   打包版改用 `claude mcp add --scope user ssd-monitor -- "D:\硬碟監測\ssd-monitor-mcp.exe"`。
 
    移除：`claude mcp remove ssd-monitor`
 
@@ -93,6 +97,27 @@ python -B tests\test_tray.py
 | `app/app.py`、`app/app.html` | 畫面 |
 | `app/tray.py`、`app/popup.py` | 右下角圖示與警報視窗 |
 | `app/mcp_server.py` | 給 AI 的查詢介面 |
+| `app/run.py`、`app/main.py` | 原始碼版與打包版的啟動方式 |
+| `pack.py`、`pack/` | 打包成 exe |
+
+### 打包成 exe
+
+```powershell
+python pack.py --setup
+```
+
+第一次用上面這行，會從 PyPI 下載 PyInstaller（約 3 MB，版本和雜湊值都鎖定，只裝在 `build` 資料夾）。之後改完程式只要：
+
+```powershell
+python pack.py
+```
+
+- 成品在 `dist\硬碟監測`，可以傳給別人的壓縮檔在 `dist`。
+- 重新打包只換程式，不動 `dist\硬碟監測` 裡的設定和紀錄。打包版正在執行時會拒絕打包。
+- 要改版本號，改 `VERSION`。
+- `python -B tests\test_packed.py` 會解開壓縮檔實際執行一遍。
+
+原始碼版和打包版可以放在同一台電腦，但同時只能有一份在監測，兩邊的紀錄也分開。
 
 ## 授權
 

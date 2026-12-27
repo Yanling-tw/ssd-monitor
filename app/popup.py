@@ -4,9 +4,8 @@ import os
 import subprocess
 import sys
 import tkinter as tk
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+from run import HERE, command
 
 
 def main():
@@ -34,7 +33,7 @@ def main():
     bar.pack(fill="x", pady=(10, 0))
 
     def report():
-        subprocess.Popen([sys.executable, "-B", str(HERE / "app.py")], creationflags=0x08000000, cwd=HERE)
+        subprocess.Popen(command("app"), creationflags=0x08000000, cwd=HERE)
         root.destroy()
 
     tk.Button(bar, text="知道了", font=(font, 10), padx=16, command=root.destroy).pack(side="right")
@@ -51,7 +50,7 @@ def main():
 
 def show(items, **kw):
     """由其他模組呼叫：另開程式顯示，不等待。"""
-    p = subprocess.Popen([sys.executable, "-B", str(HERE / "popup.py")], stdin=subprocess.PIPE,
+    p = subprocess.Popen(command("popup"), stdin=subprocess.PIPE,
                          creationflags=0x08000000, cwd=HERE)
     p.stdin.write(json.dumps(dict(items=items, **kw), ensure_ascii=False).encode("utf-8"))
     p.stdin.close()

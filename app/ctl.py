@@ -1,21 +1,14 @@
 """開始、停止、開機自動執行。只動自己的程式和自己的一筆開機項目。"""
 import subprocess
-import sys
 import time
 import winreg
-from pathlib import Path
 
 import win
+from run import HERE, command
 
-HERE = Path(__file__).resolve().parent
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APPROVED = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 NAME = "硬碟監測"
-
-
-def pythonw():
-    exe = Path(sys.base_prefix) / "pythonw.exe"
-    return str(exe if exe.exists() else sys.executable)
 
 
 def running():
@@ -36,7 +29,7 @@ def _until(want, sec):
 
 def start():
     if not running():
-        cmd = [pythonw(), "-B", str(HERE / "monitor.py")]
+        cmd = command("monitor", quiet=True)
         try:  # 脫離目前的程式群組，開它的程式關掉時監測才不會跟著停
             subprocess.Popen(cmd, cwd=HERE, creationflags=0x01000008, close_fds=True)
         except PermissionError:  # 所在的群組不准脫離：照常啟動，總比沒有監測好
@@ -59,7 +52,7 @@ def save_now():
 
 
 def _command():
-    return f'"{pythonw()}" -B "{HERE / "monitor.py"}"'
+    return " ".join(a if a.startswith("-") else f'"{a}"' for a in command("monitor", quiet=True))
 
 
 def autostart():

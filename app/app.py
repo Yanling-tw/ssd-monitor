@@ -17,9 +17,9 @@ from pathlib import Path
 import ctl
 import report
 import win
-from monitor import AI, DISKS, FIELDS, ROOT, load_config, save_config
+from monitor import AI, DISKS, FIELDS, load_config, save_config
+from run import HERE, ROOT
 
-HERE = Path(__file__).resolve().parent
 TITLE = "硬碟監測"
 BROWSERS = [Path(os.environ.get(v, "")) / p for p in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe")
             for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
