@@ -274,7 +274,9 @@ class MonitorTest(unittest.TestCase):
     def test_disks(self):
         self.m.store.close()
         only_c = dict(mon.DEFAULTS, 監測磁碟=["D"])                   # 系統槽一定會在
-        self.assertEqual(mon.Monitor(self.root, only_c, self.api, self.pop, lambda: self.t).vols, ["C", "D"])
+        m = mon.Monitor(self.root, only_c, self.api, self.pop, lambda: self.t)
+        self.assertEqual(m.vols, ["C", "D"])
+        m.store.close()
         self.api.volumes = lambda: [dict(vol="C", ssd=False, system=True)]
         self.api.pagefile_volume = lambda: None
         self.m = self.make()
