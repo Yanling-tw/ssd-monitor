@@ -9,6 +9,7 @@ import winreg
 
 k = ctypes.WinDLL("kernel32", use_last_error=True)
 nt = ctypes.WinDLL("ntdll")
+shell = ctypes.WinDLL("shell32")
 _P, _D = ctypes.c_void_p, w.DWORD
 k.CreateFileW.restype = w.HANDLE
 k.CreateFileW.argtypes = [w.LPCWSTR, _D, _D, _P, _D, _D, w.HANDLE]
@@ -225,6 +226,12 @@ def self_written():
     b = ctypes.create_string_buffer(48)
     k.GetProcessIoCounters(k.GetCurrentProcess(), b)
     return struct.unpack_from("<Q", b, 32)[0]
+
+
+def busy():
+    """使用者正在全螢幕（遊戲、影片、簡報）或鎖定螢幕，不適合跳通知。"""
+    state = ctypes.c_int()
+    return not shell.SHQueryUserNotificationState(ctypes.byref(state)) and state.value in (1, 2, 3, 4)
 
 
 def low_priority():

@@ -1,7 +1,8 @@
 """從資料庫整理出畫面要用的數字。"""
 import time
+from contextlib import closing
 
-from monitor import ENDED, ROOT, clock, load_config
+from monitor import ENDED, ROOT, clock, load_config, mask
 from store import Store, day_start, hour_start
 
 
@@ -43,8 +44,8 @@ def big_files(st):
     out = []
     for path, size, created, prog, state, place, gone in st.db.execute(
             "SELECT path,size,created,prog,state,place,gone FROM big ORDER BY MAX(created,COALESCE(gone,0)) DESC LIMIT 40"):
-        out.append(dict(path=path, size=size, created=clock(created), prog=prog or "查不出來", state=state or "here",
-                        place=place or "", gone=clock(gone) if gone else "", freed=size if state in ENDED else 0))
+        out.append(dict(path=mask(path), size=size, created=clock(created), prog=prog or "查不出來", state=state or "here",
+                        place=mask(place or ""), gone=clock(gone) if gone else "", freed=size if state in ENDED else 0))
     return out
 
 
@@ -64,10 +65,19 @@ def life(st, smart, cfg, now):
 def collect(root=ROOT, live=False, now=None):
     now = now or time.time()
     (root / "data").mkdir(exist_ok=True)
-    st, cfg = Store(root / "data" / "monitor.db"), load_config(root)
+    with closing(Store(root / "data" / "monitor.db")) as st:
+        return _collect(st, load_config(root), root, live, now)
+
+
+def recent(rows, least):
+    """去掉還沒開始監測、全空的前半段，至少留 least 格。"""
+    first = next((i for i, r in enumerate(rows) if r["m"] or r["g"]), len(rows))
+    return rows[min(first, len(rows) - least):]
+
+
+def _collect(st, cfg, root, live, now):
     state = st.get("state")
     if not state:
-        st.close()
         return None
     disks = st.get("disks") or [dict(vol="C", ssd=True, system=True), dict(vol="D", ssd=False, system=False)]
     vols, system = [d["vol"] for d in disks], disks[0]["vol"]
@@ -75,9 +85,9 @@ def collect(root=ROOT, live=False, now=None):
     charts = {}
     for vol in vols:
         charts[vol] = {}
-        for kind in ("hour", "day", "week"):
-            charts[vol][kind] = [dict(x=s, full=f, m=m, g=g) for a, b, s, f in periods(kind, now)
-                                 for m, g in [st.total(vol, a, b)]]
+        for kind, least in (("hour", 24), ("day", 7), ("week", 4)):
+            charts[vol][kind] = recent([dict(x=s, full=f, m=m, g=g) for a, b, s, f in periods(kind, now)
+                                        for m, g in [st.total(vol, a, b)]], least)
     today = day_start(now)
     spans = {"今天": today, "最近 7 天": today - 6 * 86400, "最近 30 天": today - 29 * 86400}
     src, seen = {}, {}
@@ -89,7 +99,7 @@ def collect(root=ROOT, live=False, now=None):
     procs = {n: st.db.execute("SELECT name,SUM(bytes) FROM proc WHERE ts>=? GROUP BY name ORDER BY 2 DESC LIMIT 10", (t0,)).fetchall()
              for n, t0 in spans.items()}
     own = st.db.execute("SELECT day,written,cpu,sec,rss FROM self ORDER BY day DESC LIMIT 7").fetchall()
-    data = dict(
+    return dict(
         now=clock(now), live=live, saved=clock(state["time"]), status=st.get("status", {}), smart=smart,
         life=life(st, smart, cfg, now), tbw=cfg["SSD保固寫入量_TB"],
         today=sum(st.total(system, today, today + 90000)), since=clock(first), first_day=first > today,
@@ -99,5 +109,3 @@ def collect(root=ROOT, live=False, now=None):
                 st.db.execute("SELECT ts,title,body FROM alert ORDER BY ts DESC LIMIT 30")],
         big=big_files(st), disks=disks, data_disk=root.drive,
         own=[dict(day=d, written=w, cpu=c, sec=s, rss=r) for d, w, c, s, r in own])
-    st.close()
-    return data

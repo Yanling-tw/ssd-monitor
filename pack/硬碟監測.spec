@@ -10,7 +10,7 @@ APP = ROOT / "app"
 VERSION = (ROOT / "VERSION").read_text("utf-8").strip()
 NUM = tuple(map(int, VERSION.split("."))) + (0,)
 # 用不到的部分：畫面只連本機，不需要加密連線
-SKIP = ["ssl", "_ssl", "_hashlib", "unittest", "pydoc", "doctest", "lib2to3", "test", "asyncio", "multiprocessing"]
+SKIP = ["ssl", "_ssl", "_hashlib", "unittest", "pydoc", "doctest", "lib2to3", "test", "asyncio", "multiprocessing", "tkinter", "_tkinter"]
 
 
 def info(name, text):

@@ -5,6 +5,7 @@
 """
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -16,7 +17,7 @@ from pathlib import Path
 import win
 from run import HERE, ROOT, command
 from store import Store, day_of, day_start, hour_start
-from tracker import Tracker
+from tracker import SITE, Tracker
 
 TICK = 60
 KEEP_SRC = 25
@@ -29,13 +30,15 @@ FIELDS = {
     "資料夾一小時暴增警報_GB": (2, 1, 10, 0.5, "GB", "資料夾暴增", "一個資料夾一小時內變大這麼多時提醒"),
     "C槽一小時寫入警報_GB": (10, 1, 50, 1, "GB", "SSD 每小時寫入", "最近一小時寫入超過這個量時提醒"),
     "C槽一天寫入警報_GB": (60, 5, 300, 5, "GB", "SSD 每天寫入", "一天寫入超過這個量時提醒"),
+    "通知停留_秒": (6, 0, 30, 1, "秒", "通知停留", "時間到就自己收起來，0 代表要按掉才會關。滑鼠移上去會暫停"),
     "SSD溫度警報_攝氏": (70, 50, 85, 1, "°C", "SSD 溫度", "到達這個溫度時提醒"),
     "SSD保固寫入量_TB": (110, 50, 5000, 10, "TB", "SSD 保固寫入量", "換 SSD 時才需要改，用來估算壽命"),
     "紀錄保留天數": (90, 7, 365, 1, "天", "紀錄保留", "超過的舊紀錄會自動清掉"),
     "多久存檔一次_分鐘": (30, 10, 60, 5, "分鐘", "存檔間隔", "越長越省硬碟，當機時最多少這段時間的紀錄"),
 }
-AI, DISKS = "允許AI查詢", "監測磁碟"
-DEFAULTS = {**{k: f[0] for k, f in FIELDS.items()}, AI: False, DISKS: []}  # 監測磁碟：空的代表全部
+AI, DISKS, BACK = "允許AI查詢", "監測磁碟", "背景"
+BACKS = ("彩色", "透明", "圖片")
+DEFAULTS = {**{k: f[0] for k, f in FIELDS.items()}, AI: False, DISKS: [], BACK: BACKS[0]}  # 監測磁碟：空的代表全部
 ENDED = ("deleted", "replaced", "off", "reboot")  # 大檔已經不在的幾種狀態，之後不用再查
 
 
@@ -50,6 +53,7 @@ def clean_config(user):
         except (KeyError, TypeError, ValueError):
             pass
     cfg[AI] = user.get(AI) is True
+    cfg[BACK] = user[BACK] if user.get(BACK) in BACKS else BACKS[0]
     if isinstance(user.get(DISKS), list):
         cfg[DISKS] = [v for v in user[DISKS] if isinstance(v, str) and len(v) == 1 and "A" <= v <= "Z"]
     return cfg
@@ -72,6 +76,11 @@ def save_config(user, root=ROOT):
 
 def size_text(b):
     return f"{b / GB:.1f} GB" if b >= GB else f"{b / 1e6:.0f} MB" if b >= 1e6 else f"{b / 1e3:.0f} KB"
+
+
+def mask(path):
+    """遮掉路徑裡的網址，不留瀏覽痕跡。"""
+    return SITE.sub(r"\\（網站資料）", path)
 
 
 def clock(t):
@@ -136,6 +145,7 @@ class Monitor:
         self.own0 = self.store.db.execute("SELECT written,cpu,sec FROM self WHERE day=?", (self.day,)).fetchone() or (0, 0, 0)
         self.own_mark = (api.self_written(), time.process_time(), t)
         self.wake = win.Event("urgent")
+        self.save_fails = 0
 
     # ---- 啟動時接續上次紀錄 ----
     def _resume(self, t):
@@ -250,7 +260,10 @@ class Monitor:
             self._close_hour(t)
         delta = {}
         for v in self.vols:
-            cur = self.api.disk_written(v)
+            try:
+                cur = self.api.disk_written(v)
+            except OSError:                      # 外接硬碟被拔掉：這個磁碟先不算，其他照常
+                cur = self.last[v]
             delta[v] = max(0, cur - self.last[v])
             self.last[v] = cur
             self.hour_bytes[v] += delta[v]
@@ -283,7 +296,10 @@ class Monitor:
         self.t_tick = t
         self.check(t)
         if day_of(t) != self.day:
-            self.store.prune(t, self.cfg["紀錄保留天數"])
+            try:
+                self.store.prune(t, self.cfg["紀錄保留天數"])
+            except sqlite3.OperationalError:
+                pass                             # 明天再清
             self.day, self.own0 = day_of(t), (0, 0, 0)
             self.own_mark = (self.api.self_written(), time.process_time(), t)
         elif t - self.t_flush >= self.cfg["多久存檔一次_分鐘"] * 60:
@@ -303,7 +319,7 @@ class Monitor:
             self.new_bigs.append((b["path"], b["vol"], b["size"], int(b["created"]), prog, int(t), b["fid"]))
             self.bigs[b["path"]] = dict(vol=b["vol"], size=b["size"], fid=b["fid"], state="here", place="", gone=None)
             self.alert("big", f"{b['vol']} 槽出現{kind}：{size_text(b['size'])}",
-                       f"路徑：{b['path']}\n大小：{size_text(b['size'])}（可能還在變大）\n"
+                       f"路徑：{mask(b['path'])}\n大小：{size_text(b['size'])}（可能還在變大）\n"
                        f"建立時間：{clock(b['created'])}\n哪個程式：{origin}", t)
         for e in self.status["errors"]:
             if e not in self.told:
@@ -323,10 +339,13 @@ class Monitor:
         self.pending.append(dict(title=title, body=body))
 
     def show(self):
-        """同時只開一個視窗；使用者不在時警報先累積，回來一次看完。"""
-        if self.pending and self.popup is not None and (self.pop_proc is None or self.pop_proc.poll() is not None):
-            items, self.pending = self.pending[-12:], []
-            self.pop_proc = self.popup(items)
+        """同時只開一個視窗；全螢幕（遊戲、影片、簡報）或鎖定時先累積，之後一次看完。"""
+        if self.pending and self.popup is not None and (self.pop_proc is None or self.pop_proc.poll() is not None) and not self.api.busy():
+            try:
+                self.pop_proc = self.popup(self.pending[-12:], seconds=int(self.cfg["通知停留_秒"]))
+                self.pending = []
+            except OSError as e:                 # 通知開不出來不能影響監測，下一分鐘再試
+                self.status["popup"] = str(e)
 
     def top_text(self, n=3):
         with self.lock:
@@ -376,7 +395,7 @@ class Monitor:
         for folder, b in hits:
             self.surged[folder] = today
             self.alert("surge", f"資料夾一小時內變大 {size_text(b)}",
-                       f"位置：{folder}\n這是很多檔案加起來的量（已扣掉刪除的）。\n同一個資料夾今天不會再提醒。", t)
+                       f"位置：{mask(folder)}\n這是很多檔案加起來的量（已扣掉刪除的）。\n同一個資料夾今天不會再提醒。", t)
         s = self.smart
         if s:
             bad = []
@@ -438,7 +457,8 @@ class Monitor:
         return dict(vols=vols, src=src, proc=dict(sorted(proc.items(), key=lambda x: -x[1])[:12]))
 
     def _close_hour(self, t):
-        self.flush()
+        if not self.flush():
+            return                               # 存不進去就先不換小時，下一分鐘再試，紀錄不會丟
         with self.lock:
             self.track.take_hour()
         self.hour_ts, self.hour_sec = hour_start(t), 0
@@ -447,7 +467,21 @@ class Monitor:
         self.base, self.base_src, self.base_proc = {}, [], {}
 
     def flush(self):
+        """存檔。資料庫暫時不能寫（被鎖住、硬碟滿了）時保留在記憶體，下一分鐘再試。"""
         t = self.now()
+        try:
+            self._save(t)
+        except sqlite3.OperationalError as e:
+            self.save_fails += 1
+            self.t_flush = t - self.cfg["多久存檔一次_分鐘"] * 60 + TICK / 2
+            if self.save_fails == 10:
+                self.alert("save", "紀錄存不進去", f"已經試了 10 次：{e}\n監測還在進行。請確認硬碟空間足夠。", t)
+                self.show()
+            return False
+        self.save_fails = 0
+        return True
+
+    def _save(self, t):
         self.smart = self.api.smart(self.sys) or self.smart
         if hasattr(self, "own_mark"):            # 啟動途中已經查過
             self.check_bigs(t)

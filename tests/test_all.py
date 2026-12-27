@@ -28,7 +28,7 @@ class FakeApi:
         self.disk = {"C": 100 * GB, "D": 500 * GB}
         self.pages = 2**32 - 1000
         self.boot, self.procs, self.using, self.own = T0 - 86400, {(7, 1): ("chrome.exe", 0, 0)}, [], 0
-        self.links, self.where = set(), {}
+        self.links, self.where, self.full = set(), {}, False
         self.health = dict(warning=0, temp=35, spare=100, spare_min=5, used=6, written=10 * 10**12, read=0, hours=1, errors=0)
 
     def disk_written(self, v): return self.disk[v]
@@ -42,11 +42,12 @@ class FakeApi:
     def pagefile_volume(self): return "C"
     def still_there(self, vol, fid): return fid in self.links
     def file_id(self, path): return 77
+    def busy(self): return self.full
     def locate(self, vol, fid, path): return self.where.get(path, ("here", path, None))
 
 
 class Popups(list):
-    def __call__(self, items):
+    def __call__(self, items, seconds=0):
         self.append(items)
         return type("P", (), {"poll": lambda s: 0})()
 
@@ -341,6 +342,50 @@ class MonitorTest(unittest.TestCase):
         self.m.pop_proc = None
         self.m.show()
         self.assertEqual(self.pop.titles, ["一"])
+
+    def test_popups_wait_for_full_screen_and_survive_failure(self):
+        self.api.full = True
+        self.m.alert("x", "一", "", self.t)
+        self.m.show()
+        self.assertEqual(self.pop, [])               # 全螢幕時不跳
+        self.api.full, good = False, self.m.popup
+
+        def broken(items, seconds=0):
+            raise OSError("被擋")
+        self.m.popup = broken
+        self.m.show()                                # 開不出來也不能讓監測停掉
+        self.m.popup = good
+        self.m.show()
+        self.assertEqual(self.pop.titles, ["一"])
+
+    def test_locked_database_keeps_data(self):
+        """資料庫暫時不能寫：監測不能停，紀錄之後要補上。"""
+        real = self.m.store.flush
+
+        def locked(*a, **k):
+            raise sqlite3.OperationalError("database is locked")
+        self.m.store.flush = locked
+        self.step(c=5 * GB, minutes=70)              # 跨過整點和存檔時間
+        self.assertGreater(self.m.save_fails, 0)
+        self.m.store.flush = real
+        self.step(minutes=2)
+        self.assertEqual(self.m.save_fails, 0)
+        self.m.flush()
+        self.assertEqual(self.m.store.db.execute("SELECT SUM(bytes) FROM hour WHERE vol='C'").fetchone()[0], 350 * GB)
+
+    def test_unplugged_disk_does_not_stop_monitoring(self):
+        good = self.api.disk_written
+
+        def gone(v):
+            if v == "D":
+                raise OSError("沒有這個裝置")
+            return good(v)
+        self.api.disk_written = gone
+        self.step(c=3 * MB)
+        self.assertEqual((self.m.hour_bytes["C"], self.m.hour_bytes["D"]), (3 * MB, 0))
+
+    def test_web_addresses_are_hidden(self):
+        self.assertNotIn("example", mon.mask(r"C:\a\IndexedDB\https_www.example.com_0.indexeddb.blob\1"))
 
     def test_prune_and_bad_config(self):
         self.step(c=MB, minutes=2)

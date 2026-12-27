@@ -1,6 +1,9 @@
 """視窗後端測試：只驗證連線保護，不改動真實設定。"""
+import base64
+import ctypes
 import json
 import sys
+import tempfile
 import unittest
 import urllib.error
 import urllib.request
@@ -55,6 +58,61 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.ask("/?" + self.token)[0], 200)
         code, body = self.ask("/api/config", self.token, b'{"a":1}')
         self.assertEqual((code, json.loads(body)["ok"], self.called.pop()), (200, True, {"a": 1}))
+
+    def test_clear_only_removes_own_records(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as d, mock.patch.object(app, "ROOT", Path(d)), \
+                mock.patch.object(app.ctl, "running", return_value=True), mock.patch.object(app.ctl, "stop", return_value=False) as stop, \
+                mock.patch.object(app.ctl, "start") as start:
+            data = Path(d) / "data"
+            data.mkdir()
+            for n in ("monitor.db", "monitor.db-journal", "error.log", "background.jpg", "別的.txt"):
+                (data / n).write_text("x")
+            for body in ({}, {"sure": True}):             # 沒確認、監測停不下來：都不能刪
+                with self.assertRaises(ValueError):
+                    app.clear(body)
+            self.assertEqual(len(list(data.iterdir())), 5)
+            stop.return_value = True
+            app.clear({"sure": True})
+            self.assertEqual({f.name for f in data.iterdir()}, {"background.jpg", "別的.txt"})
+            start.assert_called_once()
+
+    def test_old_and_new_windows_effects(self):
+        used = []
+        with mock.patch.object(app.glass.u, "SetWindowCompositionAttribute",
+                               side_effect=lambda h, a: used.append(ctypes.cast(a._obj.data, ctypes.POINTER(app.glass.ACCENT))[0].state)), \
+                mock.patch.object(app.glass, "_personalize", return_value=1):
+            for build in (16299, 19045, 26100):
+                with mock.patch.object(app.glass, "BUILD", build):
+                    app.glass.frost(None, 0)
+                    app.glass.frost(None, 0, moving=True)
+        self.assertEqual(used, [3, 3, 4, 3, 4, 4])
+
+    def test_background_only_accepts_jpeg(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as d, mock.patch.object(app, "PICTURE", Path(d) / "b.jpg"), \
+                mock.patch.object(app, "save_config") as save:
+            for bad in (b"<html>", b"MZ\x90"):
+                with self.assertRaises(ValueError):
+                    app.set_back({"kind": "圖片", "picture": base64.b64encode(bad).decode()})
+            with self.assertRaises(ValueError):
+                app.set_back({"kind": "圖片"})
+            save.assert_not_called()
+            app.set_back({"kind": "圖片", "picture": base64.b64encode(b"\xff\xd8\xff\xe0").decode()})
+            save.assert_called_once()
+
+    def test_falls_back_to_browser(self):
+        """沒有 WebView2 的電腦要改用瀏覽器開。"""
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as d, mock.patch.object(app, "ROOT", Path(d)), \
+                mock.patch.object(app.win, "single_instance", return_value=1), mock.patch.object(app.glass, "dpi_aware"), \
+                mock.patch.object(app.glass, "_runtime", side_effect=OSError("沒有 WebView2")), mock.patch.object(app, "browser") as opened, \
+                mock.patch.object(app, "serve", return_value=(mock.Mock(), "http://127.0.0.1:1/?x")), \
+                mock.patch.dict(app.os.environ, {"SSDMON_TEST": ""}):
+            app.main()
+        opened.assert_called_once()
+        self.assertTrue(opened.call_args.args[0].startswith("http://127.0.0.1:"))
+
+    def test_page_cannot_reach_outside(self):
+        with urllib.request.urlopen(self.url, timeout=5) as f:
+            self.assertIn("default-src 'none'", f.headers["Content-Security-Policy"])
 
     def test_start_when_group_forbids_leaving(self):
         """所在的程式群組不准脫離時（存取被拒），監測還是要啟動。"""

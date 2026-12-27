@@ -6,29 +6,49 @@
 <title>硬碟監測</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%235ab0ff'/%3E%3Cstop offset='1' stop-color='%236a4ce2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Cpath d='M14 40V30M25 40V20M36 40V26M47 40V14' stroke='%23fff' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M13 51h38' stroke='%23fff' stroke-width='4' stroke-linecap='round' opacity='.7'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light;--ink:#16181d;--ink2:#4c5260;--glass:rgba(255,255,255,.58);--glass2:rgba(255,255,255,.5);--rim:rgba(255,255,255,.85);--hair:rgba(20,30,60,.12);--axis:rgba(20,30,60,.3);
---s1:#1f6fd0;--s2:#84b9f3;--track:rgba(31,111,208,.18);--solid:#fff;--on:#0a8f1c;--off:rgba(60,70,95,.28);--bad:#c92c2d;--shade:0 10px 34px rgba(40,55,110,.16),0 1px 2px rgba(40,55,110,.08);
+:root{color-scheme:light;--ink:#14161b;--ink2:#3f4552;--card:linear-gradient(165deg,rgba(255,255,255,.62),rgba(255,255,255,.34) 45%,rgba(255,255,255,.46));--glass2:rgba(255,255,255,.5);--rim:rgba(255,255,255,.95);--rim2:rgba(255,255,255,.35);--hair:rgba(20,30,60,.13);--axis:rgba(20,30,60,.32);
+--s1:#1f6fd0;--s2:#84b9f3;--track:rgba(31,111,208,.2);--solid:#fff;--on:#0a8f1c;--off:rgba(60,70,95,.3);--bad:#c92c2d;--shade:0 8px 26px rgba(40,55,110,.12);--veil:linear-gradient(rgba(240,244,252,.6),rgba(240,244,252,.6));--over:linear-gradient(165deg,rgba(255,255,255,.74),rgba(255,255,255,.6));--pop:#f4f6fb;
 --sky:radial-gradient(42% 52% at 12% 8%,#a9d4ff 0,transparent 100%),radial-gradient(46% 50% at 92% 14%,#d9c2ff 0,transparent 100%),radial-gradient(50% 50% at 82% 92%,#ffd0dd 0,transparent 100%),radial-gradient(48% 52% at 10% 96%,#b5f0e6 0,transparent 100%),#e6edf9}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#f3f5fa;--ink2:#b4bccc;--glass:rgba(32,37,54,.58);--glass2:rgba(255,255,255,.09);--rim:rgba(255,255,255,.16);--hair:rgba(255,255,255,.13);--axis:rgba(255,255,255,.32);
---s1:#4a9cf5;--s2:#2b62b0;--track:rgba(74,156,245,.24);--solid:#4b5470;--on:#1fb636;--off:rgba(255,255,255,.22);--bad:#ff6f70;--shade:0 12px 36px rgba(0,0,0,.36);
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#fff;--ink2:#ccd2dd;--card:linear-gradient(165deg,rgba(255,255,255,.15),rgba(255,255,255,.055) 45%,rgba(255,255,255,.085));--glass2:rgba(255,255,255,.1);--rim:rgba(255,255,255,.42);--rim2:rgba(255,255,255,.1);--hair:rgba(255,255,255,.14);--axis:rgba(255,255,255,.34);
+--s1:#4a9cf5;--s2:#2b62b0;--track:rgba(74,156,245,.26);--solid:rgba(255,255,255,.26);--on:#1fb636;--off:rgba(255,255,255,.24);--bad:#ff7b7c;--shade:0 8px 26px rgba(0,0,0,.2);--veil:linear-gradient(rgba(12,14,22,.6),rgba(12,14,22,.6));--over:linear-gradient(165deg,rgba(38,43,58,.66),rgba(22,26,38,.6));--pop:#2b303c;
 --sky:radial-gradient(42% 52% at 12% 8%,#1c4f8f 0,transparent 100%),radial-gradient(46% 50% at 92% 14%,#4a2f8a 0,transparent 100%),radial-gradient(50% 50% at 82% 92%,#7a2f52 0,transparent 100%),radial-gradient(48% 52% at 10% 96%,#13615a 0,transparent 100%),#10131f}}
 *{box-sizing:border-box}
-body{margin:0;color:var(--ink);font:15px/1.6 system-ui,"Segoe UI","Microsoft JhengHei UI",sans-serif}
-body::before{content:"";position:fixed;inset:0;background:var(--sky);z-index:-1}
-.glass{background:var(--glass);backdrop-filter:blur(26px) saturate(170%);border:1px solid var(--rim);box-shadow:var(--shade)}
-header{position:sticky;top:12px;z-index:5;margin:12px auto 0;width:calc(100% - 32px);max-width:1080px;border-radius:24px;padding:10px 12px 10px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-h1{font-size:18px;margin:0;font-weight:650}
-.live{font-size:13.5px;color:var(--ink2);display:flex;align-items:center;gap:7px}.dot{width:9px;height:9px;border-radius:50%;background:var(--bad)}.dot.ok{background:var(--on)}
-nav{margin-left:auto}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:15px/1.6 system-ui,"Segoe UI","Microsoft JhengHei UI",sans-serif;display:flex;flex-direction:column;overflow:hidden;background:transparent}
+#back{display:none;position:fixed;inset:0;z-index:-1;background:var(--sky)}
+.color #back,.photo #back{display:block}
+.photo #back{background:var(--veil),var(--photo) center/cover no-repeat}
+.photo{--card:var(--over)}.photo .glass,.color .glass{backdrop-filter:blur(22px) saturate(150%)}
+.thumb{width:104px;height:64px;border-radius:13px;border:2px solid transparent;background:var(--glass2) center/cover;cursor:pointer;padding:0;color:var(--ink);font:inherit;font-size:13px}.thumb[aria-pressed=true]{border-color:var(--s1)}
+.thumb[data-kind=彩色]{background:var(--sky)}.thumbs{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}.thumbs label{display:grid;gap:5px;justify-items:center;font-size:13.5px}
+/* 玻璃：上緣亮、下緣暗的邊，讓面板看起來有厚度 */
+.glass{position:relative;background:var(--card);box-shadow:var(--shade)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(165deg,var(--rim),var(--rim2) 38%,var(--rim2) 70%,var(--rim));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
+#frame{display:none;position:fixed;inset:0;z-index:20;pointer-events:none;border-radius:18px;box-shadow:inset 0 0 0 1px var(--rim2),inset 0 1px 0 var(--rim)}
+.host.color:not(.full),.host.photo:not(.full){clip-path:inset(0 round 18px)}
+.host #frame{display:block}.host:not(.color):not(.photo) #frame{box-shadow:none}.host.full #frame{display:none}
+#frame i{position:absolute;pointer-events:auto}
+#frame [data-do=top]{inset:0 18px auto;height:5px;cursor:ns-resize}#frame [data-do=bottom]{inset:auto 18px 0;height:6px;cursor:ns-resize}
+#frame [data-do=left]{inset:18px auto 18px 0;width:6px;cursor:ew-resize}#frame [data-do=right]{inset:18px 0 18px auto;width:5px;cursor:ew-resize}
+#frame [data-do=topleft],#frame [data-do=bottomright]{width:16px;height:16px;cursor:nwse-resize}#frame [data-do=topright],#frame [data-do=bottomleft]{width:16px;height:16px;cursor:nesw-resize}
+#frame [data-do=topleft]{left:0;top:0}#frame [data-do=topright]{right:0;top:0;width:8px;height:8px}#frame [data-do=bottomleft]{left:0;bottom:0}#frame [data-do=bottomright]{right:0;bottom:0}
+header{flex:none;display:flex;align-items:center;gap:14px;padding:14px 16px 12px 24px;user-select:none}
+.win{display:none;gap:2px;margin-left:2px}.host .win{display:flex}
+.win button{width:36px;height:34px;border:0;border-radius:11px;background:none;color:var(--ink);cursor:pointer;display:grid;place-items:center}.win button:hover{background:var(--glass2)}.win button[data-do=close]:hover{background:#d93a3b;color:#fff}
+.win svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.2}
+h1{font-size:18px;margin:0;font-weight:650;white-space:nowrap}
+.live{font-size:13.5px;color:var(--ink2);display:flex;align-items:center;gap:7px;min-width:0}.live span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);flex:none}.dot.ok{background:var(--on)}
+nav{margin-left:auto;flex:none}
 .seg{display:inline-flex;background:var(--glass2);border-radius:13px;padding:3px}
 .seg button{border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:5px 15px;border-radius:10px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--solid);box-shadow:0 2px 8px rgba(20,30,70,.18);font-weight:600}
 button:focus-visible,input:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
 .btn{border:0;border-radius:13px;padding:8px 18px;font:inherit;font-weight:600;cursor:pointer;background:var(--s1);color:#fff}
-.btn.soft{background:var(--glass2);color:var(--ink)}.btn:disabled{opacity:.5;cursor:default}
-main{max-width:1080px;margin:0 auto;padding:16px 16px 40px;width:100%}
+.btn.soft{background:var(--glass2);color:var(--ink)}.btn:disabled{opacity:.5;cursor:default}header .btn{white-space:nowrap}
+main{flex:1;overflow:auto;padding:4px 20px 24px}main>section{max-width:1080px;margin:0 auto}
+main::-webkit-scrollbar{width:10px}main::-webkit-scrollbar-thumb{background:var(--off);border-radius:5px;border:2px solid transparent;background-clip:content-box}
 section{display:none}section.on{display:block}
-.card{border-radius:24px;padding:18px 22px;margin-bottom:14px}
+.card{border-radius:22px;padding:17px 21px;margin-bottom:14px}
 h2{font-size:18px;margin:0;font-weight:650}.sub{color:var(--ink2);font-size:13.5px;margin:2px 0 0}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}@media(max-width:860px){.tiles{grid-template-columns:repeat(2,1fr)}}
 .tiles .card{margin:0}.tile b{display:block;font-size:28px;font-weight:650;line-height:1.35}.tile span{color:var(--ink2);font-size:13.5px}
@@ -41,7 +61,7 @@ svg.plot{display:block;width:100%}svg.plot text{fill:var(--ink2);font-size:12px}
 table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;color:var(--ink2);font-weight:500;font-size:13px}
 th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--hair);vertical-align:top}tr:last-child td{border-bottom:0}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .path{color:var(--ink2);font-size:12.5px;word-break:break-all}
-#tip{position:fixed;pointer-events:none;border-radius:13px;padding:8px 13px;font-size:13px;display:none;z-index:9;background:var(--glass)}
+#tip{position:fixed;pointer-events:none;border-radius:13px;padding:8px 13px;font-size:13px;display:none;z-index:9;background:var(--pop)}
 .al{padding:12px 0;border-bottom:1px solid var(--hair)}.al:last-child{border:0}.al b{font-weight:600}.al time{color:var(--ink2);font-size:13px;margin-right:10px}.al pre{margin:4px 0 0;font:13.5px/1.6 inherit;font-family:inherit;white-space:pre-wrap;word-break:break-all;color:var(--ink2)}
 .row{display:grid;grid-template-columns:1fr 250px 92px;gap:18px;align-items:center;padding:13px 0;border-bottom:1px solid var(--hair)}.row:last-of-type{border:0}
 .row p{margin:0;font-size:13px;color:var(--ink2)}.row output{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}@media(max-width:700px){.row{grid-template-columns:1fr 92px}.row input{grid-column:1/3;grid-row:2}}
@@ -51,16 +71,21 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:24px;height:24px;m
 .switch{appearance:none;width:52px;height:31px;border-radius:16px;background:var(--off);position:relative;cursor:pointer;transition:background .2s;margin:0;justify-self:end;grid-column:2/4}
 .switch::after{content:"";position:absolute;width:27px;height:27px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .2s;box-shadow:0 2px 6px rgba(0,0,0,.25)}.switch:checked{background:var(--on)}.switch:checked::after{left:23px}
 details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
-#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);border-radius:16px;padding:10px 22px;display:none;z-index:9;font-weight:600}
-@media (prefers-reduced-transparency:reduce){.glass{backdrop-filter:none;background:Canvas}}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);border-radius:16px;padding:10px 22px;display:none;z-index:9;font-weight:600;background:var(--pop)}
+@media (prefers-reduced-transparency:reduce){.glass{background:var(--pop)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header class="glass">
+<header id="bar">
   <h1>硬碟監測</h1><span class="live"><i class="dot" id="dot"></i><span id="live">讀取中</span></span>
   <nav class="seg" id="tabs"></nav>
   <button class="btn" id="power" type="button" disabled>開始監測</button>
+  <div class="win">
+    <button type="button" data-do="min" aria-label="最小化"><svg viewBox="0 0 11 11"><path d="M.5 5.5h10"/></svg></button>
+    <button type="button" data-do="max" aria-label="放到最大或還原"><svg viewBox="0 0 11 11"><rect x=".8" y=".8" width="9.4" height="9.4" rx="2"/></svg></button>
+    <button type="button" data-do="close" aria-label="關閉畫面"><svg viewBox="0 0 11 11"><path d="M1 1l9 9M10 1l-9 9"/></svg></button>
+  </div>
 </header>
 <main>
 <section id="p-home">
@@ -77,20 +102,38 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
 </section>
 <section id="p-alert">
   <div class="card glass"><h2>警報紀錄</h2><p class="sub">最近 30 筆</p><div id="alerts"></div></div>
-  <div class="card glass"><h2>最近的大檔</h2><p class="sub">監測期間出現、達到警報大小的檔案。只列出，不會刪除。刪除會還你空間，但不會還 SSD 壽命。</p><div class="scroll" id="big"></div></div>
+  <div class="card glass"><h2>最近的大檔</h2><p class="sub">監測期間出現的大檔，只列出，不會刪除。</p><div class="scroll" id="big"></div></div>
 </section>
 <section id="p-set">
   <div class="card glass"><div class="row"><div><b>開機自動執行</b><p>登入 Windows 後在背景開始監測，不會跳出畫面</p></div><input type="checkbox" class="switch" id="auto" role="switch" aria-label="開機自動執行"></div></div>
   <div class="card glass"><h2>警報與紀錄</h2><p class="sub">調好後按「儲存」，馬上生效。</p><div id="fields"></div>
-    <div class="bar"><button class="btn" id="save" type="button">儲存</button><button class="btn soft" id="reset" type="button">恢復預設值</button></div></div>
+    <div class="bar"><button class="btn" id="save" type="button">儲存</button><button class="btn soft" id="reset" type="button">恢復預設值</button><button class="btn soft" id="notice" type="button">看看通知</button></div></div>
+  <div class="card glass"><h2>背景</h2><p class="sub">自己的圖片只存在這台電腦。</p><div class="thumbs" id="backs"></div>
+    <div class="bar" style="margin-bottom:0"><button class="btn soft" id="pick" type="button">選圖片…</button><input type="file" id="file" accept="image/*" hidden></div></div>
   <div class="card glass"><h2>要監測的磁碟</h2><p class="sub">切換後會重新啟動監測，約幾秒鐘。系統槽一定會監測。</p><div id="disks"></div></div>
   <div class="card glass"><div class="row"><div><b>允許 AI 查詢</b><p>讓你自己接上的 AI 助理讀取寫入量、警報和檔案路徑。只能看，不能刪檔、停程式或改設定。查到的內容會傳給那家 AI 公司，所以預設關閉。</p></div><input type="checkbox" class="switch" id="ai" role="switch" aria-label="允許 AI 查詢"></div></div>
-  <div class="card glass"><h2>這個工具自己的用量</h2><p class="sub" id="ownsub"></p><p class="sub">畫面開著時另外由 Edge 執行，不算在這裡，關掉視窗就結束。</p><div class="scroll" id="own"></div></div>
+  <div class="card glass"><h2>清除紀錄</h2><p class="sub">刪掉這個工具記下的寫入量、警報和大檔清單，從現在重新開始。設定不變，也不會動到你的檔案。</p><button class="btn soft" id="clear" type="button">清除紀錄…</button></div>
+  <div class="card glass"><details style="margin:0"><summary>這個工具自己用了多少</summary><p class="sub" id="ownsub"></p><div class="scroll" id="own"></div></details></div>
 </section>
 </main>
+<div id="back"></div>
+<div id="frame"><i data-do="top"></i><i data-do="bottom"></i><i data-do="left"></i><i data-do="right"></i><i data-do="topleft"></i><i data-do="topright"></i><i data-do="bottomleft"></i><i data-do="bottomright"></i></div>
 <div id="tip" class="glass" role="status"></div><div id="toast" class="glass" role="status"></div>
 <script>
 const TOKEN=location.search.slice(1);
+// 在自己的視窗裡時，標題列、邊框和右上角三個按鈕都由這個網頁畫，再請視窗做事
+const host=window.chrome&&chrome.webview;
+document.body.classList.add(host?"host":"browser","color");
+if(host){
+ const say=e=>{const d=e.target.closest("[data-do]");return d&&d.dataset.do};
+ document.getElementById("frame").onmousedown=e=>{if(!e.button)host.postMessage(say(e))};
+ document.querySelector(".win").onclick=e=>{const d=say(e);if(d)host.postMessage(d)};
+ const bar=document.getElementById("bar"),free=e=>!e.button&&!e.target.closest("button");let down=null;
+ bar.onmousedown=e=>{down=free(e)?[e.screenX,e.screenY]:null};
+ bar.onmousemove=e=>{if(down&&e.buttons&1&&Math.hypot(e.screenX-down[0],e.screenY-down[1])>3){down=null;host.postMessage("drag")}};
+ bar.ondblclick=e=>{if(free(e))host.postMessage("max")};
+ const full=()=>document.body.classList.toggle("full",outerHeight>=screen.availHeight&&outerWidth>=screen.availWidth);addEventListener("resize",full);full()}
+for(const t of["dragover","drop"])addEventListener(t,e=>e.preventDefault()); // 檔案拖進來時不要打開它
 const $=id=>document.getElementById(id),SVG="http://www.w3.org/2000/svg";
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a)k=="class"?e.className=a[k]:e.setAttribute(k,a[k]);e.append(...c);return e};
 const sv=(t,a={},s)=>{const e=document.createElementNS(SVG,t);for(const k in a)e.setAttribute(k,a[k]);if(s!=null)e.textContent=s;return e};
@@ -115,23 +158,23 @@ const stateCell=b=>{const c=el("div",{class:"st"+(b.freed?" off":"")},STATE[b.st
  if(b.freed&&b.state!="replaced")c.append(el("div",{class:"path"},`釋放 ${size(b.freed)}`));
  if(b.place)c.append(el("div",{class:"path"},b.place));return c};
 const KN={hour:"每小時",day:"每日",week:"每週"};
-function tab(){for(const s of document.querySelectorAll("section"))s.classList.toggle("on",s.id=="p-"+S.tab);scrollTo(0,0);if(S.tab=="home"&&D)chart()}
+function tab(){for(const s of document.querySelectorAll("section"))s.classList.toggle("on",s.id=="p-"+S.tab);document.querySelector("main").scrollTop=0;if(S.tab=="home"&&D)chart()}
 function nice(m){const p=10**Math.floor(Math.log10(m));for(const k of[1,2,2.5,5,10])if(k*p>=m)return k*p}
 function tiles(){
  const out=[],tile=(l,v,s,m)=>{const c=el("div",{class:"card glass tile"},el("span",{},l),el("b",{},v));if(m!=null){const i=el("i");i.style.width=Math.min(100,m)+"%";c.append(el("div",{class:"meter"},i))}c.append(el("span",{},s));out.push(c)};
- tile(MAIN+" 今天寫入",size(D.today),(D.first_day?`從 ${D.since} 開始算，不是整天。`:"")+`警報線 ${D.limits.day} GB`,D.today/1e9/D.limits.day*100);
+ tile(MAIN+" 今天寫入",size(D.today),(D.first_day?`從 ${D.since} 開始算。`:"")+`警報線 ${D.limits.day} GB`,D.today/1e9/D.limits.day*100);
  if(D.smart){const s=D.smart,p=s.written/1e12/D.tbw*100,f=D.life;
-  tile("SSD 累計寫入",size(s.written),`保固寫入量 ${D.tbw} TB 的 ${p.toFixed(1)}%`,p);
-  tile("SSD 剩餘壽命",Math.max(0,100-s.used)+"%",`SSD 自己回報，${s.temp}°C，資料錯誤 ${s.errors} 次`,100-s.used);
-  tile("照目前速度還能用",!f.ready?"資料不足":f.over?"已超過":f.days>18250||!f.days?"50 年以上":"約 "+(f.days/365).toFixed(1)+" 年",f.ready?`寫滿保固量的時間，不等於那天會壞。最近 ${f.span.toFixed(0)} 天平均每天 ${size(f.rate)}`:"至少要累積 3 天才估得準")}
+  tile("SSD 累計寫入",size(s.written),`保固 ${D.tbw} TB 的 ${p.toFixed(1)}%`,p);
+  tile("SSD 剩餘壽命",Math.max(0,100-s.used)+"%",`${s.temp}°C，`+(s.errors?`資料錯誤 ${s.errors} 次`:"沒有資料錯誤"),100-s.used);
+  tile("寫滿保固量還要",!f.ready?"資料不足":f.over?"已超過":f.days>18250||!f.days?"50 年以上":"約 "+(f.days/365).toFixed(1)+" 年",f.ready?`最近 ${f.span.toFixed(0)} 天平均每天 ${size(f.rate)}。寫滿不等於會壞`:"至少要累積 3 天才估得準")}
  else tile("SSD 健康度","讀不到","這顆硬碟沒有回應健康查詢");
  $("tiles").replaceChildren(...out)}
 function chart(){
  const d=D.charts[S.vol][S.kind],lim=S.vol==SYS&&D.limits[S.kind],W=Math.max(300,$("chart").clientWidth||1000),H=300,L=62,R=lim?96:12,T=16,B=30;
  $("ct").textContent=`${VN[S.vol]}${KN[S.kind]}寫入量`;
- $("cs").textContent={hour:"最近 48 小時",day:"最近 30 天",week:"最近 13 週，每週從星期一算起"}[S.kind]+"。數字是系統回報的實際寫入量。";
+ $("cs").textContent={hour:`最近 ${d.length} 小時`,day:`最近 ${d.length} 天`,week:`最近 ${d.length} 週，從星期一算起`}[S.kind]+"，Windows 回報的實際寫入量";
  const est=d.some(x=>x.g>0),peak=Math.max(...d.map(x=>x.m+x.g),lim?lim*1e9*1.08:0,1e6),step=nice(peak/4),n=Math.ceil(peak/step),top=step*n;
- const y=v=>T+(H-T-B)*(1-v/top),bw=(W-L-R)/d.length,w=Math.max(1,Math.min(24,bw-2)),s=sv("svg",{class:"plot",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":$("ct").textContent});
+ const y=v=>T+(H-T-B)*(1-v/top),bw=(W-L-R)/d.length,w=Math.max(1,Math.min(34,bw-2)),s=sv("svg",{class:"plot",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":$("ct").textContent});
  for(let i=0;i<=n;i++){s.append(sv("line",{x1:L,x2:W-R,y1:y(i*step),y2:y(i*step),stroke:i?"var(--hair)":"var(--axis)"}),sv("text",{x:L-8,y:y(i*step)+4,"text-anchor":"end"},i?+(i*step/(top>=1e9?1e9:1e6)).toFixed(2)+(top>=1e9?" GB":" MB"):"0"))}
  const every=Math.ceil(46/bw);
  d.forEach((x,i)=>{const cx=L+bw*(i+.5),bar=(v0,v1,c,round)=>{const y1=y(v1),y0=y(v0),h=y0-y1;if(h<=0)return;const r=round?Math.min(4,h,w/2):0;s.append(sv("path",{d:`M${cx-w/2} ${y0}V${y1+r}q0 ${-r} ${r} ${-r}H${cx+w/2-r}q${r} 0 ${r} ${r}V${y0}Z`,fill:c}))};
@@ -143,22 +186,36 @@ function chart(){
  if(lim)s.append(sv("line",{x1:L,x2:W-R,y1:y(lim*1e9),y2:y(lim*1e9),stroke:"var(--ink2)","stroke-width":1.5,"stroke-dasharray":"6 4","pointer-events":"none"}),sv("text",{x:W-R+6,y:y(lim*1e9)+4},`警報線 ${lim} GB`));
  $("chart").replaceChildren(s);
  const key=(c,t)=>{const i=el("i");i.style.background=c;return el("span",{},i,t)};
- $("lg").replaceChildren(...(est?[key("var(--s1)","監測期間實際量到"),key("var(--s2)","監測關閉期間補算（按時間平均分攤）")]:[]));
+ $("lg").replaceChildren(...(est?[key("var(--s1)","監測期間實際量到"),key("var(--s2)","監測關閉期間補算")]:[]));
  $("ctable").replaceChildren(table([["時間"],["實際量到","n"],["關閉期間補算","n"]],d.filter(x=>x.m+x.g).reverse().map(x=>[x.full,size(x.m),x.g?size(x.g):"-"])))}
 function src(){
  const k=S.svol+"|"+S.span,rows=D.sources[k],[tot,vis]=D.seen[k];
  $("ss").textContent=`${S.span}監測期間實際寫入 ${size(tot)}，看得出來源的約 ${size(vis)}。`+(vis<tot?`其餘 ${size(tot-vis)} 是原地改寫或系統紀錄，這個版本查不出是誰。`:"看得到的比實際多，是因為有些檔案還在排隊，或還沒寫進硬碟就被刪掉。");
- $("src").replaceChildren(table([["來源"],["寫入量","n"],["其中已刪除","n"],["原地改寫次數","n"],["使用中的程式"]],rows.map(r=>[el("div",{},r.name,el("div",{class:"path"},r.top||r.folder)),r.bytes?size(r.bytes):"不明",r.freed?size(r.freed):"-",r.rewrites.toLocaleString(),r.prog||"-"])));
+ $("src").replaceChildren(table([["來源"],["寫入量","n"],["其中已刪除","n"],["使用中的程式"]],rows.map(r=>[el("div",{},r.name,el("div",{class:"path"},r.top||r.folder)),r.bytes?size(r.bytes):"不明",r.freed?size(r.freed):"-",r.prog||"-"])));
  $("procs").replaceChildren(table([["程式"],["輸出量","n"]],D.procs[S.span].map(p=>[p[0],size(p[1])])))}
 function fields(){
- $("fields").replaceChildren(...A.fields.map(f=>{const o=el("output"),i=el("input",{type:"range",min:f.min,max:f.max,step:f.step,"aria-label":f.title});i.value=f.value;i.dataset.key=f.key;i.dataset.def=f.default;
+ const rows=A.fields.map(f=>{const o=el("output"),i=el("input",{type:"range",min:f.min,max:f.max,step:f.step,"aria-label":f.title});i.value=f.value;i.dataset.key=f.key;i.dataset.def=f.default;
   const show=()=>{o.textContent=`${+i.value} ${f.unit}`;i.style.setProperty("--p",(i.value-f.min)/(f.max-f.min)*100+"%")};i.oninput=show;show();
-  return el("div",{class:"row"},el("div",{},el("b",{},f.title),el("p",{},f.note)),i,o)}))}
+  return el("div",{class:"row"},el("div",{},el("b",{},f.title),el("p",{},f.note)),i,o)});
+ $("fields").replaceChildren(...rows.slice(0,5),el("details",{},el("summary",{},"更多設定"),...rows.slice(5)))}
 function diskRows(){
  $("disks").replaceChildren(...A.disks.map(d=>{const i=el("input",{type:"checkbox",class:"switch",role:"switch","aria-label":`監測 ${d.vol} 槽`});i.checked=d.on;i.disabled=d.system;i.dataset.vol=d.vol;
   i.onchange=()=>{const on=[...$("disks").querySelectorAll("input")].filter(x=>x.checked).map(x=>x.dataset.vol);for(const x of $("disks").querySelectorAll("input"))x.disabled=true;go("disks",{on},"已套用")};
   return el("div",{class:"row"},el("div",{},el("b",{},`${d.vol} 槽`),el("p",{},(kindOf(d)||"種類不明")+(d.system?"，系統槽":""))),i)}))}
+let photo="";
+async function back(fresh){
+ if(A.picture&&(fresh||!photo)){const r=await fetch("/api/picture",{headers:{"X-Token":TOKEN}});if(r.ok){if(photo)URL.revokeObjectURL(photo);photo=URL.createObjectURL(await r.blob());document.body.style.setProperty("--photo",`url(${photo})`)}}
+ const kind=A.back=="透明"&&!host?"彩色":A.back;
+ document.body.classList.toggle("color",kind=="彩色");document.body.classList.toggle("photo",kind=="圖片"&&!!photo);
+ if(host)host.postMessage(kind=="透明"||kind=="圖片"&&!photo?"frost":"solid");
+ $("backs").replaceChildren(...["彩色",...(host?["透明"]:[]),...(photo?["圖片"]:[])].map(k=>{const b=el("button",{type:"button",class:"thumb","data-kind":k,"aria-pressed":kind==k,"aria-label":k});if(k=="圖片")b.style.backgroundImage=`url(${photo})`;b.onclick=()=>go("back",{kind:k});return el("label",{},b,{彩色:"彩色",透明:"透出桌面",圖片:"我的圖片"}[k])}))}
+// 先縮小再重新存檔：檔案小，也會去掉照片裡的拍攝地點等資訊
+async function shrink(file){
+ const im=await createImageBitmap(file),k=Math.min(1,2560/im.width,1600/im.height),c=el("canvas",{width:Math.round(im.width*k),height:Math.round(im.height*k)}),x=c.getContext("2d");
+ x.fillStyle="#808080";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+ for(const q of[.86,.7,.5]){const s=c.toDataURL("image/jpeg",q).split(",")[1];if(s.length<3.8e6)return s}throw Error("圖片太大")}
 function draw(){
+ back();
  const e=D&&D.live&&(D.status.errors||[]).length,ok=A.live&&!e;
  $("dot").className="dot"+(ok?" ok":"");$("live").textContent=ok?"監測執行中":e?"有一部分停了，請停止後再開始":"監測沒有在執行";
  $("power").textContent=A.live?"停止監測":"開始監測";$("power").className="btn"+(A.live?" soft":"");$("power").disabled=false;$("auto").checked=A.autostart;$("ai").checked=A.ai;diskRows();
@@ -166,7 +223,7 @@ function draw(){
  disks();tiles();chart();src();
  $("alerts").replaceChildren(...(D.alerts.length?D.alerts.map(a=>el("div",{class:"al"},el("time",{},a.t),el("b",{},a.title),el("pre",{},a.body))):[el("p",{class:"sub"},"沒有警報。")]));
  $("big").replaceChildren(table([["檔案"],["大小","n"],["建立時間","n"],["現在的狀況"],["哪個程式"]],D.big.map(b=>[el("span",{class:"path"},b.path),size(b.size),b.created,stateCell(b),b.prog])));
- $("ownsub").textContent=`紀錄寫在 ${D.data_disk[0]||"?"} 槽。`;
+ $("ownsub").textContent=`紀錄寫在 ${D.data_disk[0]||"?"} 槽。不含開著這個畫面時的用量。`;
  $("own").replaceChildren(table([["日期"],["寫入","n"],["處理器平均","n"],["記憶體","n"],["執行時間","n"]],D.own.map(o=>[o.day,size(o.written),(o.sec?o.cpu/o.sec*100:0).toFixed(2)+"%",size(o.rss),(o.sec/3600).toFixed(1)+" 小時"])))}
 const go=async(name,body,msg)=>{try{const j=await api(name,body);draw();if(msg)toast(j.ok===false?"沒有成功，請再試一次":msg);return j.ok!==false}catch(e){toast("出錯了："+e.message);if(name!="state")try{await api("state");draw()}catch{}}};
 seg("tabs",[["home","總覽"],["src","誰寫的"],["alert","警報"],["set","設定"]],"tab",()=>{tab();if(S.tab!="set")go("state")});
@@ -175,6 +232,12 @@ $("power").onclick=()=>{$("power").disabled=true;go(A.live?"stop":"start",{},A.l
 $("auto").onchange=e=>go("autostart",{on:e.target.checked},e.target.checked?"開機會自動執行":"已取消開機自動執行");
 $("ai").onchange=e=>go("ai",{on:e.target.checked},e.target.checked?"AI 可以查詢了":"AI 不能查詢了");
 $("save").onclick=async()=>{if(await go("config",Object.fromEntries([...$("fields").querySelectorAll("input")].map(i=>[i.dataset.key,+i.value])),"已儲存，馬上生效"))fields()};
+$("pick").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;let s;try{s=await shrink(f)}catch{return toast("這個檔案不能當背景，請選 JPG、PNG 或 WebP")}if(await go("back",{kind:"圖片",picture:s},"已換背景"))back(true)};
+$("clear").onclick=async e=>{const b=e.target;
+ if(!b.dataset.sure){b.dataset.sure=1;b.textContent="確定清除？無法復原";b.style.color="var(--bad)";setTimeout(()=>{delete b.dataset.sure;b.textContent="清除紀錄…";b.style.color=""},5000);return}
+ b.disabled=true;const ok=await go("clear",{sure:true},"已清除，重新開始監測");b.disabled=false;if(ok)setTimeout(()=>location.reload(),1500)};
+$("notice").onclick=()=>go("notice",{});
 $("reset").onclick=()=>{for(const i of $("fields").querySelectorAll("input")){i.value=i.dataset.def;i.oninput()}toast("已換成預設值，按「儲存」才會生效")};
 addEventListener("resize",()=>{if(D&&S.tab=="home")chart()});
 tab();go("state").then(()=>{if(A)fields()});

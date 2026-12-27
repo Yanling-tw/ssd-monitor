@@ -1,7 +1,7 @@
 """打包版實測：從壓縮檔解開後真的執行 exe。先跑 pack.py。會短暫開出畫面和警報視窗；不碰正在執行的監測和開機項目。"""
+import ctypes
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 os.environ["SSDMON_TEST"] = "packed-"
 sys.path.insert(0, str(HERE.parent / "app"))
 import ctl  # noqa: E402
+import glass  # noqa: E402
 import win  # noqa: E402
 
 DIR = HERE / "tmp packed 測試"
@@ -41,19 +42,32 @@ class Packed(unittest.TestCase):
     def pids(self):
         return [p for (p, _), v in win.processes().items() if v[0] == EXE.name]
 
+    @staticmethod
+    def window(pid, cls=glass.Window.CLASS):
+        """這個程式開出來、已經顯示的玻璃視窗。"""
+        found, owner = [], glass.w.DWORD()
+
+        def look(h, _):
+            name = ctypes.create_unicode_buffer(64)
+            glass.u.GetClassNameW(glass.w.HWND(h), name, 64)
+            glass.u.GetWindowThreadProcessId(glass.w.HWND(h), ctypes.byref(owner))
+            if name.value == cls and owner.value == pid and glass.u.IsWindowVisible(glass.w.HWND(h)):
+                found.append(h)
+            return True
+        glass.u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_ssize_t)(look), 0)
+        return found[0] if found else None
+
     def test_all(self):
         # 畫面 → 按開始監測 → 換磁碟 → 警報視窗 → AI 查詢 → 停止
         view = subprocess.Popen([str(EXE)], env=ENV, cwd=DIR)
         try:
-            url = None
+            where = EXE.parent / "data" / "url.txt"
             for _ in range(60):
                 time.sleep(0.5)
-                out = subprocess.run(["wmic", "process", "where", "name='msedge.exe'", "get", "commandline"], capture_output=True).stdout
-                m = [u for u in re.findall(rb"--app=(http://127\.0\.0\.1:\d+/\?[\w-]+)[^\r\n]*", out) if DIR.name.encode("cp950") in out]
-                if m:
-                    url = m[-1].decode()
+                if self.window(view.pid):
                     break
-            self.assertIsNotNone(url, "畫面沒有打開")
+            self.assertTrue(self.window(view.pid), "畫面沒有打開")
+            url = where.read_text("utf-8")
             base, token = url.split("/?")
 
             def api(name, body=None):
@@ -79,8 +93,20 @@ class Packed(unittest.TestCase):
             self.assertEqual(a["result"]["protocolVersion"], "2025-11-25")
             self.assertTrue(json.loads(b["result"]["content"][0]["text"])["monitoring"])
 
+            db = EXE.parent / "data" / "monitor.db"
+            before = db.stat().st_ctime_ns
+            r = api("clear", {"sure": True})
+            self.assertTrue(r["ok"] and r["live"] and r["report"] and r["ai"])   # 重新監測中，設定還在
+            self.assertNotEqual(db.stat().st_ctime_ns, before)
+
             p = subprocess.Popen([str(EXE), "--popup"], stdin=subprocess.PIPE, env=ENV)
-            p.communicate(json.dumps(dict(items=[dict(title="測試視窗", body="兩秒後自動關閉")], seconds=2), ensure_ascii=False).encode("utf-8"), timeout=20)
+            p.stdin.write(json.dumps(dict(items=[dict(title="測試視窗", body="馬上自動關閉")]), ensure_ascii=False).encode("utf-8"))
+            p.stdin.close()
+            time.sleep(3)
+            h = self.window(p.pid, "ssdmon-popup")
+            self.assertTrue(h, "通知沒有出現")
+            glass.u.PostMessageW(h, 0x10, 0, 0)
+            p.wait(10)
             self.assertEqual(p.returncode, 0)
 
             time.sleep(65)  # 跨過一次每分鐘的工作
@@ -91,10 +117,9 @@ class Packed(unittest.TestCase):
             self.assertTrue(r["ok"] and not r["live"])
             self.assertFalse((EXE.parent / "data" / "error.log").exists())
         finally:
-            ps = subprocess.run(["wmic", "process", "where", "name='msedge.exe'", "get", "processid,commandline", "/format:csv"], capture_output=True).stdout
-            for line in ps.splitlines():
-                if DIR.name.encode("cp950") in line and b"--type=" not in line:
-                    subprocess.run(["taskkill", "/pid", line.rsplit(b",", 1)[1].decode().strip()], capture_output=True)
+            h = self.window(view.pid)
+            if h:
+                glass.u.PostMessageW(h, 0x10, 0, 0)  # 關掉畫面
             view.wait(20)
         time.sleep(1)
         self.assertEqual(self.pids(), [])

@@ -31,6 +31,9 @@ class McpTest(unittest.TestCase):
 
     def tearDown(self): self.dir.cleanup()
 
+    def test_version_matches(self):
+        self.assertEqual(mcp.INFO["version"], (APP.parent / "VERSION").read_text("utf-8").strip())
+
     def ask(self, method, **p): return self.s.handle(dict(jsonrpc="2.0", id=1, method=method, params=p))
 
     def call(self, name, **a):
