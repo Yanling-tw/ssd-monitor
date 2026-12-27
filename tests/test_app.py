@@ -5,9 +5,11 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 import app  # noqa: E402
+import ctl  # noqa: E402
 
 
 class AppTest(unittest.TestCase):
@@ -52,6 +54,13 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.ask("/?" + self.token)[0], 200)
         code, body = self.ask("/api/config", self.token, b'{"a":1}')
         self.assertEqual((code, json.loads(body)["ok"], self.called.pop()), (200, True, {"a": 1}))
+
+    def test_start_when_group_forbids_leaving(self):
+        """所在的程式群組不准脫離時（存取被拒），監測還是要啟動。"""
+        with mock.patch.object(ctl, "running", return_value=False), mock.patch.object(ctl, "_until", return_value=True), \
+                mock.patch.object(ctl.subprocess, "Popen", side_effect=[PermissionError(13, "x"), None]) as run:
+            self.assertTrue(ctl.start())
+        self.assertEqual([c.kwargs["creationflags"] for c in run.call_args_list], [0x01000008, 0x00000008])
 
 
 if __name__ == "__main__":

@@ -168,7 +168,7 @@ function draw(){
  $("big").replaceChildren(table([["檔案"],["大小","n"],["建立時間","n"],["現在的狀況"],["哪個程式"]],D.big.map(b=>[el("span",{class:"path"},b.path),size(b.size),b.created,stateCell(b),b.prog])));
  $("ownsub").textContent=`紀錄寫在 ${D.data_disk[0]||"?"} 槽。`;
  $("own").replaceChildren(table([["日期"],["寫入","n"],["處理器平均","n"],["記憶體","n"],["執行時間","n"]],D.own.map(o=>[o.day,size(o.written),(o.sec?o.cpu/o.sec*100:0).toFixed(2)+"%",size(o.rss),(o.sec/3600).toFixed(1)+" 小時"])))}
-const go=async(name,body,msg)=>{try{const j=await api(name,body);draw();if(msg)toast(j.ok===false?"沒有成功，請再試一次":msg);return j.ok!==false}catch(e){toast("出錯了："+e.message)}};
+const go=async(name,body,msg)=>{try{const j=await api(name,body);draw();if(msg)toast(j.ok===false?"沒有成功，請再試一次":msg);return j.ok!==false}catch(e){toast("出錯了："+e.message);if(name!="state")try{await api("state");draw()}catch{}}};
 seg("tabs",[["home","總覽"],["src","誰寫的"],["alert","警報"],["set","設定"]],"tab",()=>{tab();if(S.tab!="set")go("state")});
 seg("kind",Object.entries(KN),"kind",chart);seg("span",["今天","最近 7 天","最近 30 天"].map(x=>[x,x]),"span",src);
 $("power").onclick=()=>{$("power").disabled=true;go(A.live?"stop":"start",{},A.live?"已停止監測":"已開始監測")};

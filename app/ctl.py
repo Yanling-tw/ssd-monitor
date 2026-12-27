@@ -36,7 +36,11 @@ def _until(want, sec):
 
 def start():
     if not running():
-        subprocess.Popen([pythonw(), "-B", str(HERE / "monitor.py")], cwd=HERE, creationflags=0x01000008, close_fds=True)
+        cmd = [pythonw(), "-B", str(HERE / "monitor.py")]
+        try:  # 脫離目前的程式群組，開它的程式關掉時監測才不會跟著停
+            subprocess.Popen(cmd, cwd=HERE, creationflags=0x01000008, close_fds=True)
+        except PermissionError:  # 所在的群組不准脫離：照常啟動，總比沒有監測好
+            subprocess.Popen(cmd, cwd=HERE, creationflags=0x00000008, close_fds=True)
     return _until(True, 10)
 
 
