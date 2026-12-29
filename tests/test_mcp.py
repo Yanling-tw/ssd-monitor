@@ -22,8 +22,8 @@ class McpTest(unittest.TestCase):
         self.root, self.saves, now = Path(self.dir.name), [], int(time.time())
         (self.root / "data").mkdir()
         st = Store(self.root / "data" / "monitor.db")
-        st.flush({hour_start(now): dict(vols={"C": (900, 500, 60)}, src=[("C", 0, "Chrome", None, "C:\\x", 500, 2, "C:\\x\\y", "chrome.exe", 300)], proc={})},
-                 kv=dict(state=dict(time=now), status=dict(errors=[])), alerts=[(now, "big", "標題", "內容")],
+        st.flush({hour_start(now): dict(vols={"C": (900, 500, 60)}, src=[("C", 0, "Chrome", None, "C:\\x", 500, 2, "C:\\x\\y", "chrome.exe", 300, 400, None)], proc={})},
+                 kv=dict(state=dict(time=now), status={}), alerts=[(now, "big", "標題", "內容")],
                  bigs=[("C:\\big.bin", "C", 3 * 10**9, now, "", now, 5)], big_news=[("deleted", "", 3 * 10**9, now, 5, "C:\\big.bin")])
         st.close()
         self.s = mcp.Server(self.root, lambda: True, lambda: self.saves.append(1))
@@ -52,11 +52,12 @@ class McpTest(unittest.TestCase):
     def test_queries(self):
         self.assertEqual(self.call("get_overview")["today_written_bytes"], 900)
         w = self.call("get_top_writers", span="7d")["rows"][0]
-        self.assertEqual((w["written_bytes"], w["deleted_bytes"], w["program"]), (500, 300, "chrome.exe"))
+        self.assertEqual((w["estimated_bytes"], w["confidence"], w["deleted_bytes"], w["program"]), (400, "guess", 300, "chrome.exe"))
         self.assertEqual(self.call("get_write_history", period="week", volume="C")["rows"][-1]["measured_bytes"], 900)
         self.assertEqual(self.call("get_alerts")[0]["title"], "標題")
         self.assertEqual(self.call("get_big_files")[0]["state"], "deleted")
-        self.assertEqual(self.saves, [1])                       # 一分鐘內只請監測存檔一次
+        self.assertTrue(self.saves)                             # 數字向監測程式即時要，不是叫它存檔
+        self.assertEqual(self.call("get_top_writers", span="7d")["unknown_bytes"], 500)
         self.assertIn("沒有監測 Z", self.call("get_top_writers", volume="Z"))
         self.assertIn("參數不對", self.call("get_top_writers", span="x"))
 

@@ -1,6 +1,7 @@
 """Windows 系統呼叫（全部只讀，不需要系統管理員權限）。"""
 import ctypes
 import ctypes.wintypes as w
+import mmap
 import os
 import struct
 import threading
@@ -62,12 +63,20 @@ def disk_written(vol):
     return struct.unpack_from("<q", _ioctl(f"\\\\.\\{vol}:", 0x70020, b"", 88), 8)[0]
 
 
+def boot_id():
+    """這是第幾次開機。Windows 放在每個程式都看得到的唯讀記憶體，不受調整時鐘影響。"""
+    return ctypes.c_uint32.from_address(0x7FFE02C4).value
+
+
 def drive_number(vol):
     return struct.unpack_from("<I", _ioctl(f"\\\\.\\{vol}:", 0x2D1080, b"", 12), 4)[0]
 
 
 def volumes():
-    """這台電腦可以監測的磁碟，系統槽排第一。略過隨身碟、網路與雲端虛擬磁碟。ssd：True／False／None（問不到）。"""
+    """這台電腦可以監測的磁碟，系統槽排第一。略過隨身碟、網路與雲端虛擬磁碟。
+
+    ssd：True／False／None（問不到）。drive：第幾顆實體硬碟；C、D 可能只是同一顆切成兩塊。
+    """
     system, out = os.environ.get("SystemDrive", "C:")[0].upper(), []
     for v in map(chr, range(65, 91)):
         fs = ctypes.create_unicode_buffer(32)
@@ -84,8 +93,21 @@ def volumes():
             ssd = not r[8] if len(r) >= 9 else None
         except OSError:
             ssd = None
-        out.append(dict(vol=v, ssd=ssd, system=v == system))
+        try:
+            drive = drive_number(v)
+            model, total = drive_info(drive)
+        except OSError:
+            drive, model, total = None, "", 0
+        out.append(dict(vol=v, ssd=ssd, system=v == system, drive=drive, model=model, size=total))
     return sorted(out, key=lambda d: not d["system"])
+
+
+def drive_info(drive):
+    """實體硬碟的 (型號, 容量)。"""
+    path = f"\\\\.\\PhysicalDrive{drive}"
+    r = _ioctl(path, 0x2D1400, struct.pack("<III", 0, 0, 0), 1024)
+    names = [r[o:].split(b"\0")[0].decode("ascii", "replace").strip() if 0 < o < len(r) else "" for o in struct.unpack_from("<II", r, 12)]
+    return " ".join(filter(None, names)), struct.unpack_from("<q", _ioctl(path, 0x700A0, b"", 256), 24)[0]
 
 
 def pagefile_volume():
@@ -108,11 +130,14 @@ def smart(vol):
     if len(r) < 560:
         return None
     g = r[48:]
+    if not any(g[:200]):
+        return None                              # 有回應但全是空的，等於讀不到
 
     def big(o):
         return int.from_bytes(g[o:o + 16], "little")
 
-    return dict(warning=g[0], temp=int.from_bytes(g[1:3], "little") - 273, spare=g[3], spare_min=g[4], used=g[5],
+    kelvin = int.from_bytes(g[1:3], "little")
+    return dict(warning=g[0], temp=kelvin - 273 if kelvin else None, spare=g[3], spare_min=g[4], used=g[5],
                 written=big(48) * 512000, read=big(32) * 512000, hours=big(128), errors=big(160))
 
 
@@ -238,22 +263,38 @@ def low_priority():
     k.SetPriorityClass(k.GetCurrentProcess(), 0x4000)
 
 
-def watch(vol, handler, on_overflow, on_error):
-    """開一條執行緒接收整個磁碟機的檔案變動通知；平常完全不耗處理器。"""
+RETRY = (5, 15, 60)                              # 監看中斷後幾秒再試；最後一個一直重複
+
+
+def watch(vol, handler, on_overflow, on_error, on_back=lambda vol: None, sleep=time.sleep):
+    """開一條執行緒接收整個磁碟機的檔案變動通知；平常完全不耗處理器。中斷時自己重試，直到恢復。"""
     def run():
-        size = 1 << 20
-        try:
-            h = _open(vol + ":\\", 1, 0x02000000)
-            buf, n = ctypes.create_string_buffer(size), _D()
-            while True:
-                if not k.ReadDirectoryChangesExW(h, buf, size, True, 0x19, ctypes.byref(n), None, None, 2):
-                    raise ctypes.WinError(ctypes.get_last_error())
-                if not n.value:
-                    on_overflow(vol)
-                    continue
-                handler(vol, parse(ctypes.string_at(buf, n.value)))
-        except Exception as e:  # noqa: BLE001 - 執行緒死掉一定要讓使用者知道
-            on_error(vol, e)
+        size, tries = 1 << 20, 0
+        buf, n = ctypes.create_string_buffer(size), _D()
+        while True:
+            h = None
+            try:
+                h = _open(vol + ":\\", 1, 0x02000000)
+                if tries:
+                    on_back(vol)
+                while True:
+                    if not k.ReadDirectoryChangesExW(h, buf, size, True, 0x19, ctypes.byref(n), None, None, 2):
+                        code = ctypes.get_last_error()
+                        if code != 1022:         # 1022：變動太多，系統來不及記，跟下面一樣是漏接
+                            raise ctypes.WinError(code)
+                        n.value = 0
+                    if not n.value:
+                        on_overflow(vol)
+                        continue
+                    handler(vol, parse(ctypes.string_at(buf, n.value)))
+                    tries = 0
+            except Exception as e:  # noqa: BLE001 - 不管什麼原因停掉，都要記下來並重試
+                on_error(vol, e)
+            finally:
+                if h:
+                    k.CloseHandle(h)
+            sleep(RETRY[min(tries, len(RETRY) - 1)])
+            tries += 1
 
     t = threading.Thread(target=run, daemon=True, name="watch-" + vol)
     t.start()
@@ -275,6 +316,29 @@ def parse(d):
         if not nxt:
             return out
         o += nxt
+
+
+class Live:
+    """監測程式把最新數字放在記憶體裡給畫面看，不用存檔，所以畫面一直開著也不會多寫硬碟。"""
+    SIZE = 4 << 20
+
+    def __init__(self):
+        self.m = mmap.mmap(-1, self.SIZE, tagname=PREFIX + "live")
+
+    def put(self, text):
+        data = text.encode("utf-8")
+        if len(data) > self.SIZE - 8:
+            data = b""
+        self.m[:8] = struct.pack("<Q", 0)
+        self.m[8:8 + len(data)] = data
+        self.m[:8] = struct.pack("<Q", len(data))
+
+    def get(self):
+        size = struct.unpack("<Q", self.m[:8])[0]
+        return self.m[8:8 + size].decode("utf-8") if 0 < size <= self.SIZE - 8 else None
+
+    def close(self):
+        self.m.close()
 
 
 class Event:

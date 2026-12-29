@@ -44,7 +44,7 @@ nav{margin-left:auto;flex:none}
 .seg button[aria-pressed=true]{background:var(--solid);box-shadow:0 2px 8px rgba(20,30,70,.18);font-weight:600}
 button:focus-visible,input:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
 .btn{border:0;border-radius:13px;padding:8px 18px;font:inherit;font-weight:600;cursor:pointer;background:var(--s1);color:#fff}
-.btn.soft{background:var(--glass2);color:var(--ink)}.btn:disabled{opacity:.5;cursor:default}header .btn{white-space:nowrap}
+.btn.soft{background:var(--glass2);color:var(--ink)}.btn:disabled{opacity:.5;cursor:default}header .btn{white-space:nowrap;padding:7px 14px}#again{display:grid;place-items:center;width:36px;height:36px;padding:0;flex:none}#again svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#again.busy svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}@media(max-width:900px){.seg button{padding:5px 10px}header{gap:9px}}
 main{flex:1;overflow:auto;padding:4px 20px 24px}main>section{max-width:1080px;margin:0 auto}
 main::-webkit-scrollbar{width:10px}main::-webkit-scrollbar-thumb{background:var(--off);border-radius:5px;border:2px solid transparent;background-clip:content-box}
 section{display:none}section.on{display:block}
@@ -58,28 +58,44 @@ svg.plot{display:block;width:100%}svg.plot text{fill:var(--ink2);font-size:12px}
 .lg{display:flex;gap:18px;color:var(--ink2);font-size:13px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 .st{white-space:nowrap}.st.off{color:var(--ink2)}.st .path{white-space:normal}.switch:disabled{opacity:.5;cursor:default}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;color:var(--ink2);font-weight:500;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;white-space:nowrap;color:var(--ink2);font-weight:500;font-size:13px}
 th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--hair);vertical-align:top}tr:last-child td{border-bottom:0}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .path{color:var(--ink2);font-size:12.5px;word-break:break-all}
 #tip{position:fixed;pointer-events:none;border-radius:13px;padding:8px 13px;font-size:13px;display:none;z-index:9;background:var(--pop)}
 .al{padding:12px 0;border-bottom:1px solid var(--hair)}.al:last-child{border:0}.al b{font-weight:600}.al time{color:var(--ink2);font-size:13px;margin-right:10px}.al pre{margin:4px 0 0;font:13.5px/1.6 inherit;font-family:inherit;white-space:pre-wrap;word-break:break-all;color:var(--ink2)}
-.row{display:grid;grid-template-columns:1fr 250px 92px;gap:18px;align-items:center;padding:13px 0;border-bottom:1px solid var(--hair)}.row:last-of-type{border:0}
-.row p{margin:0;font-size:13px;color:var(--ink2)}.row output{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}@media(max-width:700px){.row{grid-template-columns:1fr 92px}.row input{grid-column:1/3;grid-row:2}}
+.row{display:grid;grid-template-columns:1fr 230px 124px;gap:18px;align-items:center;padding:13px 0;border-bottom:1px solid var(--hair)}.row:last-of-type{border:0}
+.row p{margin:0;font-size:13px;color:var(--ink2)}.row output{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}@media(max-width:700px){.row{grid-template-columns:1fr 124px}.row input[type=range]{grid-column:1/3;grid-row:2}}
 input[type=range]{appearance:none;width:100%;height:28px;background:none;margin:0;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--s1) var(--p),var(--track) var(--p))}
 input[type=range]::-webkit-slider-thumb{appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.28)}
 .switch{appearance:none;width:52px;height:31px;border-radius:16px;background:var(--off);position:relative;cursor:pointer;transition:background .2s;margin:0;justify-self:end;grid-column:2/4}
 .switch::after{content:"";position:absolute;width:27px;height:27px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .2s;box-shadow:0 2px 6px rgba(0,0,0,.25)}.switch:checked{background:var(--on)}.switch:checked::after{left:23px}
+#verdict{display:grid;grid-template-columns:auto 1fr auto;gap:4px 16px;align-items:start}#verdict .face{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--on);grid-row:1/3}#verdict .face svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#verdict[data-level=watch] .face{background:#b26a00}#verdict[data-level=act] .face{background:#c92c2d}#verdict[data-level=none] .face{background:#667085}
+#verdict h2{font-size:22px;line-height:1.35}#verdict p{margin:2px 0 0}#verdict .do{margin-top:8px}#verdict .do b{font-weight:600;margin-right:8px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.duo .card{margin:0}@media(max-width:860px){.duo{grid-template-columns:1fr}}
+.rank{list-style:none;margin:8px 0 0;padding:0}.rank li{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:7px 0;font-size:14.5px}.rank .meter{grid-column:1/3;margin:0;height:6px}.rank span{overflow-wrap:anywhere}
+.link{border:0;background:none;padding:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+.chip{display:inline-block;border-radius:8px;padding:0 8px;font-size:12.5px;background:var(--glass2);white-space:nowrap}
+.parts{display:flex;gap:2px;height:14px;border-radius:5px;overflow:hidden;margin:12px 0 8px}.parts i{display:block;min-width:3px}
+.hatch{background:repeating-linear-gradient(135deg,var(--off) 0 3px,transparent 3px 7px)}
+th button{border:0;background:none;padding:0;color:inherit;font:inherit;cursor:pointer}th button::after{content:"";display:inline-block;width:1em;text-align:center}th[aria-sort=descending] button::after{content:"↓"}th[aria-sort=ascending] button::after{content:"↑"}
+.who{border:0;background:none;color:inherit;font:inherit;font-weight:600;padding:0;cursor:pointer;text-align:left}.who::before{content:"›";display:inline-block;width:1em;transition:transform .15s}.who[aria-expanded=true]::before{transform:rotate(90deg) translateX(2px)}
+.more>td{padding:2px 0 14px 16px}.note{background:var(--glass2);border-radius:13px;padding:10px 14px;font-size:13.5px;margin:10px 0}
+dl{margin:8px 0 0;font-size:14px}dt{font-weight:600;margin-top:9px}dd{margin:0;color:var(--ink2)}
+.num{display:flex;align-items:center;justify-content:end;gap:6px;font-size:14px;white-space:nowrap}.num input{width:66px;border:1px solid var(--hair);border-radius:9px;background:var(--glass2);color:inherit;font:inherit;font-weight:600;text-align:right;padding:3px 6px}.num input::-webkit-inner-spin-button{display:none}
+svg.plot:focus-visible{outline:2px solid var(--s1);outline-offset:3px;border-radius:8px}
 details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);border-radius:16px;padding:10px 22px;display:none;z-index:9;font-weight:600;background:var(--pop)}
 @media (prefers-reduced-transparency:reduce){.glass{background:var(--pop)}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <header id="bar">
   <h1>硬碟監測</h1><span class="live"><i class="dot" id="dot"></i><span id="live">讀取中</span></span>
-  <nav class="seg" id="tabs"></nav>
+  <nav class="seg" id="tabs" aria-label="頁面"></nav>
+  <button class="btn soft" id="again" type="button" aria-label="立即更新" title="立即更新（每分鐘也會自動更新）"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6.3M20 4v7h-7"/></svg></button>
   <button class="btn" id="power" type="button" disabled>開始監測</button>
   <div class="win">
     <button type="button" data-do="min" aria-label="最小化"><svg viewBox="0 0 11 11"><path d="M.5 5.5h10"/></svg></button>
@@ -89,30 +105,44 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
 </header>
 <main>
 <section id="p-home">
+  <div class="card glass" id="verdict" aria-label="目前狀況"></div>
   <div class="tiles" id="tiles"></div>
+  <div class="duo" id="duo"><div class="card glass"><h2>今天可能寫最多的</h2><p class="sub" id="ranksub"></p><ul class="rank" id="rank"></ul></div>
+    <div class="card glass"><h2>資料完整嗎</h2><p class="sub" id="full"></p><div id="loss"></div></div></div>
   <div class="card glass"><h2 id="ct"></h2><p class="sub" id="cs"></p>
     <div class="bar"><div class="seg" id="vol"></div><div class="seg" id="kind"></div></div>
     <div class="lg" id="lg"></div><div id="chart"></div>
     <details><summary>用表格看數字</summary><div class="scroll" id="ctable"></div></details></div>
+  <div class="card glass"><details style="margin:0"><summary>這些數字是怎麼來的</summary><dl>
+    <dt>寫入量</dt><dd>Windows 記錄的「實際送到硬碟」的量，最可靠。檔案只是變大、預留空間，或程式在網路上傳資料，都不算在內。</dd>
+    <dt>SSD 累計寫入</dt><dd>SSD 自己從出廠記到現在的總量，是整顆 SSD 的，不分磁碟代號。SSD 內部整理資料還會再多寫一些，那個量它沒有告訴 Windows，所以這裡也看不到。</dd>
+    <dt>可能是誰寫的</dt><dd>看哪些檔案變大推估，並跟同一段時間硬碟實際寫入量核對，超出的部分不算。直接改舊檔內容、檔案大小沒變的，看不出是誰。</dd>
+    <dt>保固寫入量（TBW）</dt><dd>廠商保固可以寫多少。超過只是保固可能到期，不代表 SSD 會壞。</dd>
+    <dt>關閉期間補算</dt><dd>監測沒開的時候，用前後兩次的累計數字相減得出來，只知道總量，時間是平均分配的。</dd></dl><div id="cross"></div></details></div>
 </section>
 <section id="p-src">
-  <div class="card glass"><h2>誰寫的</h2><p class="sub" id="ss"></p>
-    <div class="bar"><div class="seg" id="svol"></div><div class="seg" id="span"></div></div><div class="scroll" id="src"></div>
-    <details><summary>各程式的輸出量（輔助參考）</summary><p class="sub">包含網路傳輸和程式之間傳資料，不等於寫進硬碟，不能拿來判定誰傷 SSD。</p><div class="scroll" id="procs"></div></details></div>
+  <div class="card glass"><h2>哪些程式可能寫較多</h2><p class="sub">推估值：檔案變大時，它正開著那個檔，或檔案在它自己的資料夾。點程式看檔案位置和時間。</p>
+    <div class="bar"><div class="seg" id="span" role="group" aria-label="期間"></div></div><div class="scroll" id="progs"></div>
+    <p class="sub">同一個檔案可能有好幾個程式開著，所以這些數字不能相加。</p></div>
+  <div class="card glass"><h2>寫到哪些資料夾</h2><p class="sub" id="ss"></p>
+    <div class="bar"><div class="seg" id="svol" role="group" aria-label="磁碟"></div></div>
+    <div class="parts" id="parts" role="img"></div><div class="lg" id="plg"></div><p class="sub" id="pnote"></p><div class="scroll" id="src"></div></div>
+  <div class="card glass"><details style="margin:0"><summary>工程師參考：程式的總輸出（不是硬碟寫入量）</summary><div class="note" id="outnote"></div><div class="scroll" id="procs"></div></details></div>
 </section>
 <section id="p-alert">
-  <div class="card glass"><h2>警報紀錄</h2><p class="sub">最近 30 筆</p><div id="alerts"></div></div>
+  <div class="card glass"><h2>警報紀錄</h2><p class="sub">最近 30 筆。警報只是提醒，程式不會自己刪檔或停掉任何東西。</p><div id="alerts"></div></div>
   <div class="card glass"><h2>最近的大檔</h2><p class="sub">監測期間出現的大檔，只列出，不會刪除。</p><div class="scroll" id="big"></div></div>
 </section>
 <section id="p-set">
   <div class="card glass"><div class="row"><div><b>開機自動執行</b><p>登入 Windows 後在背景開始監測，不會跳出畫面</p></div><input type="checkbox" class="switch" id="auto" role="switch" aria-label="開機自動執行"></div></div>
-  <div class="card glass"><h2>警報與紀錄</h2><p class="sub">調好後按「儲存」，馬上生效。</p><div id="fields"></div>
+  <div class="card glass"><h2>警報與紀錄</h2><p class="sub">調好後按「儲存」，馬上生效。不確定就用預設值。</p><div id="fields"></div>
     <div class="bar"><button class="btn" id="save" type="button">儲存</button><button class="btn soft" id="reset" type="button">恢復預設值</button><button class="btn soft" id="notice" type="button">看看通知</button></div></div>
   <div class="card glass"><h2>背景</h2><p class="sub">自己的圖片只存在這台電腦。</p><div class="thumbs" id="backs"></div>
     <div class="bar" style="margin-bottom:0"><button class="btn soft" id="pick" type="button">選圖片…</button><input type="file" id="file" accept="image/*" hidden></div></div>
   <div class="card glass"><h2>要監測的磁碟</h2><p class="sub">切換後會重新啟動監測，約幾秒鐘。系統槽一定會監測。</p><div id="disks"></div></div>
   <div class="card glass"><div class="row"><div><b>允許 AI 查詢</b><p>讓你自己接上的 AI 助理讀取寫入量、警報和檔案路徑。只能看，不能刪檔、停程式或改設定。查到的內容會傳給那家 AI 公司，所以預設關閉。</p></div><input type="checkbox" class="switch" id="ai" role="switch" aria-label="允許 AI 查詢"></div></div>
-  <div class="card glass"><h2>清除紀錄</h2><p class="sub">刪掉這個工具記下的寫入量、警報和大檔清單，從現在重新開始。設定不變，也不會動到你的檔案。</p><button class="btn soft" id="clear" type="button">清除紀錄…</button></div>
+  <div class="card glass"><h2>清除紀錄</h2><p class="sub">刪掉這個工具記下的寫入量、警報和大檔清單，從現在重新開始。設定不變，也不會動到你的檔案。清除後無法復原。</p><button class="btn soft" id="clear" type="button">清除紀錄…</button></div>
+  <div class="card glass"><h2>隱私</h2><p class="sub">紀錄只放在這台電腦，不會傳出去。只看檔名、大小和時間，不看檔案內容。檔案路徑可能包含你的帳號名稱，把畫面截圖給別人之前請先遮掉。</p><p class="sub" id="ver"></p></div>
   <div class="card glass"><details style="margin:0"><summary>這個工具自己用了多少</summary><p class="sub" id="ownsub"></p><div class="scroll" id="own"></div></details></div>
 </section>
 </main>
@@ -138,12 +168,23 @@ const $=id=>document.getElementById(id),SVG="http://www.w3.org/2000/svg";
 const el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a)k=="class"?e.className=a[k]:e.setAttribute(k,a[k]);e.append(...c);return e};
 const sv=(t,a={},s)=>{const e=document.createElementNS(SVG,t);for(const k in a)e.setAttribute(k,a[k]);if(s!=null)e.textContent=s;return e};
 const size=b=>b>=1e12?(b/1e12).toFixed(2)+" TB":b>=1e9?(b/1e9).toFixed(1)+" GB":b>=1e6?(b/1e6).toFixed(0)+" MB":b>=1e3?(b/1e3).toFixed(0)+" KB":"不到 1 KB";
-const table=(heads,rows)=>rows.length?el("table",{},el("thead",{},el("tr",{},...heads.map(h=>el("th",{class:h[1]||""},h[0])))),el("tbody",{},...rows.map(r=>el("tr",{},...r.map((c,i)=>el("td",{class:heads[i][1]||""},c)))))):el("p",{class:"sub"},"目前沒有資料。");
+// 格子可以是文字、元件，或 [要顯示的, 排序用的值]。有 key 的表格可以點欄位名稱排序
+const SORT={};
+const table=(heads,rows,key,after)=>{
+ if(!rows.length)return el("p",{class:"sub"},"目前沒有資料。");
+ const show=c=>Array.isArray(c)?c[0]:c,val=c=>Array.isArray(c)?c[1]:c instanceof Node?c.textContent:c,by=key&&SORT[key];
+ if(by)rows=[...rows].sort((a,b)=>{const x=val(a[by.i]),y=val(b[by.i]);return(typeof x=="number"&&typeof y=="number"?x-y:String(x).localeCompare(String(y),"zh-Hant"))*by.d});
+ const t=el("table",{},el("thead",{},el("tr",{},...heads.map((h,i)=>{const th=el("th",{class:h[1]||"",scope:"col"});
+   if(!key){th.append(h[0]);return th}
+   const b=el("button",{type:"button",title:"點一下排序"},h[0]);if(by&&by.i==i)th.setAttribute("aria-sort",by.d<0?"descending":"ascending");
+   b.onclick=()=>{SORT[key]={i,d:by&&by.i==i?-by.d:h[1]=="n"?-1:1};const n=table(heads,rows,key,after);t.replaceWith(n);n.querySelectorAll("th button")[i].focus()};th.append(b);return th}))),
+  el("tbody",{},...rows.map(r=>el("tr",{},...r.map((c,i)=>el("td",{class:heads[i][1]||""},show(c)))))));
+ if(after)after(t);return t};
 const toast=t=>{const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)};
-let A=null,D=null,S={tab:"home",vol:"C",kind:"day",svol:"C",span:"今天"};
+let A=null,D=null,S={tab:"home",vol:"C",kind:"day",svol:"C",span:"今天",open:""};
 async function api(name,body){
  const r=await fetch("/api/"+name,{method:body?"POST":"GET",headers:{"X-Token":TOKEN},body:body&&JSON.stringify(body)}),j=await r.json().catch(()=>({error:"沒有回應"}));
- if(!r.ok)throw Error(j.error||"沒有回應");A=j;D=j.report;return j}
+ if(!r.ok)throw Error(j.error||"沒有回應");if(name=="program")return j.program;A=j;D=j.report;return j}
 const seg=(id,opts,key,draw)=>{$(id).replaceChildren(...opts.map(([v,n])=>{const b=el("button",{type:"button","aria-pressed":S[key]==v},n);b.onclick=()=>{S[key]=v;for(const x of $(id).children)x.setAttribute("aria-pressed",x==b);draw()};return b}))};
 let SYS="C",MAIN="SSD",VN={},VO=[];
 const kindOf=d=>d.ssd?"SSD":d.ssd===false?"傳統硬碟":"";
@@ -151,7 +192,7 @@ function disks(){
  const ds=D.disks;SYS=ds[0].vol;MAIN=ds[0].ssd===false?"系統碟":"SSD";
  VN=Object.fromEntries(ds.map(d=>[d.vol,`${d.vol} 槽${kindOf(d)?`（${kindOf(d)}）`:""}`]));VO=ds.map(d=>[d.vol,`${d.vol} 槽${d.ssd?" SSD":""}`]);
  for(const k of["vol","svol"])if(!VN[S[k]])S[k]=SYS;
- seg("vol",VO,"vol",chart);seg("svol",VO,"svol",src)}
+ seg("vol",VO,"vol",chart);seg("svol",VO,"svol",src);$("vol").setAttribute("aria-label","磁碟")}
 const STATE={here:"還在",trash:"在回收桶，空間還沒釋放",moved:"移到別處",replaced:"換成同名的新檔",deleted:"已刪除",off:"監測關閉時消失",reboot:"重開機期間消失"};
 const stateCell=b=>{const c=el("div",{class:"st"+(b.freed?" off":"")},STATE[b.state]||b.state);
  if(b.gone)c.append(el("div",{class:"path"},b.state=="off"||b.state=="reboot"?`${b.gone} 發現不見，確切時間不明`:`${b.gone}`));
@@ -160,48 +201,89 @@ const stateCell=b=>{const c=el("div",{class:"st"+(b.freed?" off":"")},STATE[b.st
 const KN={hour:"每小時",day:"每日",week:"每週"};
 function tab(){for(const s of document.querySelectorAll("section"))s.classList.toggle("on",s.id=="p-"+S.tab);document.querySelector("main").scrollTop=0;if(S.tab=="home"&&D)chart()}
 function nice(m){const p=10**Math.floor(Math.log10(m));for(const k of[1,2,2.5,5,10])if(k*p>=m)return k*p}
+const FACE={ok:"M5 12.5l4.5 4.5L19 7.5",watch:"M12 6v7M12 17.5v.1",act:"M12 6v7M12 17.5v.1",none:"M9 9a3 3 0 1 1 4.2 2.8c-.9.5-1.2 1-1.2 2M12 17.5v.1"};
+const pct=x=>x>=.995?"100%":Math.floor(x*100)+"%";
+function verdict(){
+ const v=D.verdict,b=$("verdict"),i=sv("svg",{viewBox:"0 0 24 24","aria-hidden":"true"});i.append(sv("path",{d:FACE[v.level]}));b.dataset.level=v.level;
+ b.replaceChildren(el("div",{class:"face"},i),el("div",{},el("h2",{},v.title),...v.notes.map(n=>el("p",{},n)),el("p",{class:"do"},el("b",{},"你要做的："),v.do.join(" "))))}
 function tiles(){
  const out=[],tile=(l,v,s,m)=>{const c=el("div",{class:"card glass tile"},el("span",{},l),el("b",{},v));if(m!=null){const i=el("i");i.style.width=Math.min(100,m)+"%";c.append(el("div",{class:"meter"},i))}c.append(el("span",{},s));out.push(c)};
- tile(MAIN+" 今天寫入",size(D.today),(D.first_day?`從 ${D.since} 開始算。`:"")+`警報線 ${D.limits.day} GB`,D.today/1e9/D.limits.day*100);
- if(D.smart){const s=D.smart,p=s.written/1e12/D.tbw*100,f=D.life;
-  tile("SSD 累計寫入",size(s.written),`保固 ${D.tbw} TB 的 ${p.toFixed(1)}%`,p);
-  tile("SSD 剩餘壽命",Math.max(0,100-s.used)+"%",`${s.temp}°C，`+(s.errors?`資料錯誤 ${s.errors} 次`:"沒有資料錯誤"),100-s.used);
-  tile("寫滿保固量還要",!f.ready?"資料不足":f.over?"已超過":f.days>18250||!f.days?"50 年以上":"約 "+(f.days/365).toFixed(1)+" 年",f.ready?`最近 ${f.span.toFixed(0)} 天平均每天 ${size(f.rate)}。寫滿不等於會壞`:"至少要累積 3 天才估得準")}
- else tile("SSD 健康度","讀不到","這顆硬碟沒有回應健康查詢");
+ tile(`今天寫入（${SYS} 槽）`,size(D.today),(D.first_day?`從 ${D.since} 開始算。`:"")+`警報線 ${D.limits.day} GB`,D.today/1e9/D.limits.day*100);
+ if(D.smart){const s=D.smart,f=D.life,old=D.smart_old?`${D.smart_old} 讀到的，之後讀不到`:"";
+  tile("SSD 壽命還剩",Math.max(0,100-s.used)+"%",old||"SSD 自己回報的。"+(s.temp==null?"溫度未知":`溫度 ${s.temp}°C`),Math.max(0,100-s.used));
+  if(D.tbw)tile("SSD 累計寫入",size(s.written),`保固 ${D.tbw} TB 的 ${(s.written/1e12/D.tbw*100).toFixed(1)}%`,s.written/1e12/D.tbw*100);
+  else tile("SSD 累計寫入",size(s.written),"還沒設定保固寫入量，可到「設定」填");
+  tile("到達保固寫入量",f&&f.ready?f.text:D.tbw?"還算不出來":"未設定",f&&f.ready?`粗估。最近 ${f.span.toFixed(0)} 天平均每天 ${size(f.rate)}。到了不等於會壞`:D.tbw?`滿 7 天才估得準，目前 ${f?f.span.toFixed(0):0} 天`:"填了保固值才能估算")}
+ else tile("SSD 健康","未知","這顆硬碟沒有提供健康資料");
  $("tiles").replaceChildren(...out)}
+function rank(){
+ const sum={};$("ranksub").textContent=`${SYS} 槽，從檔案變大推估。正在下載或安裝時偏高很正常`;for(const r of D.sources[SYS+"|今天"])if(r.bytes)sum[r.name]=(sum[r.name]||0)+r.bytes;
+ const top=Object.entries(sum).sort((a,b)=>b[1]-a[1]).slice(0,4),max=top.length?top[0][1]:1;
+ $("rank").replaceChildren(...(top.length?top.map(([n,b])=>{const i=el("i");i.style.width=b/max*100+"%";return el("li",{},el("span",{},n),el("b",{},size(b)),el("div",{class:"meter"},i))}):[el("li",{},"今天還沒有資料。")]));
+ const c=D.cover,l=D.losses;
+ $("full").textContent=c==null?"還沒有資料。":c>=.95?`今天到目前為止有 ${pct(c)} 的時間都有紀錄。`:`今天只有 ${pct(c)} 的時間有紀錄，實際寫入可能更多。`;
+ const rows=l.slice(0,3).map(x=>el("div",{class:"al"},el("b",{},`${x.vol} 槽：${x.why}`),el("div",{class:"path"},`${x.time}，約 ${x.minutes} 分鐘。`+({counter:"這段的寫入量不完整。",sleep:"睡眠時通常不會寫入，不影響判斷。"}[x.kind]||"總寫入量照常記錄，但這段不知道是誰寫的。"))));
+ $("loss").replaceChildren(...(rows.length?rows:[el("p",{class:"sub"},"最近 7 天沒有漏接或中斷。")]));
+ if(l.length>3)$("loss").append(el("details",{},el("summary",{},`其他 ${l.length-3} 筆`),table([["磁碟"],["原因"],["時間"]],l.slice(3).map(x=>[x.vol+" 槽",x.why,x.time]))));
+ const x=D.cross;$("cross").replaceChildren(...(x?[el("div",{class:"note"},`互相核對：從 ${x.since} 到現在，Windows 記錄 ${size(x.windows)}，SSD 自己記錄 ${size(x.smart)}，相差 ${Math.abs((x.ratio-1)*100).toFixed(0)}%。`)]:[]))}
 function chart(){
  const d=D.charts[S.vol][S.kind],lim=S.vol==SYS&&D.limits[S.kind],W=Math.max(300,$("chart").clientWidth||1000),H=300,L=62,R=lim?96:12,T=16,B=30;
  $("ct").textContent=`${VN[S.vol]}${KN[S.kind]}寫入量`;
- $("cs").textContent={hour:`最近 ${d.length} 小時`,day:`最近 ${d.length} 天`,week:`最近 ${d.length} 週，從星期一算起`}[S.kind]+"，Windows 回報的實際寫入量";
- const est=d.some(x=>x.g>0),peak=Math.max(...d.map(x=>x.m+x.g),lim?lim*1e9*1.08:0,1e6),step=nice(peak/4),n=Math.ceil(peak/step),top=step*n;
- const y=v=>T+(H-T-B)*(1-v/top),bw=(W-L-R)/d.length,w=Math.max(1,Math.min(34,bw-2)),s=sv("svg",{class:"plot",viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":$("ct").textContent});
+ $("cs").textContent={hour:`最近 ${d.length} 小時`,day:`最近 ${d.length} 天`,week:`最近 ${d.length} 週，從星期一算起`}[S.kind]+"，Windows 記錄的實際寫入量";
+ const est=d.some(x=>x.g>0),holes=d.some(x=>x.c!=null&&x.c<.95),peak=Math.max(...d.map(x=>x.m+x.g),lim?lim*1e9*1.08:0,1e6),step=nice(peak/4),n=Math.ceil(peak/step),top=step*n;
+ const y=v=>T+(H-T-B)*(1-v/top),bw=(W-L-R)/d.length,w=Math.max(1,Math.min(34,bw-2)),s=sv("svg",{class:"plot",viewBox:`0 0 ${W} ${H}`,role:"img",tabindex:0,"aria-label":$("ct").textContent+"。用左右鍵看每一段的數字，下面也有表格。"}),hits=[];
+ s.append(sv("defs",{}));s.firstChild.innerHTML=`<pattern id="hole" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="7" fill="var(--off)"/></pattern>`;
  for(let i=0;i<=n;i++){s.append(sv("line",{x1:L,x2:W-R,y1:y(i*step),y2:y(i*step),stroke:i?"var(--hair)":"var(--axis)"}),sv("text",{x:L-8,y:y(i*step)+4,"text-anchor":"end"},i?+(i*step/(top>=1e9?1e9:1e6)).toFixed(2)+(top>=1e9?" GB":" MB"):"0"))}
  const every=Math.ceil(46/bw);
- d.forEach((x,i)=>{const cx=L+bw*(i+.5),bar=(v0,v1,c,round)=>{const y1=y(v1),y0=y(v0),h=y0-y1;if(h<=0)return;const r=round?Math.min(4,h,w/2):0;s.append(sv("path",{d:`M${cx-w/2} ${y0}V${y1+r}q0 ${-r} ${r} ${-r}H${cx+w/2-r}q${r} 0 ${r} ${r}V${y0}Z`,fill:c}))};
+ d.forEach((x,i)=>{if(x.c!=null&&x.c<.95)s.append(sv("rect",{x:L+bw*i+1,y:T,width:Math.max(1,bw-2),height:H-T-B,fill:"url(#hole)",opacity:.55}));const cx=L+bw*(i+.5),bar=(v0,v1,c,round)=>{const y1=y(v1),y0=y(v0),h=y0-y1;if(h<=0)return;const r=round?Math.min(4,h,w/2):0;s.append(sv("path",{d:`M${cx-w/2} ${y0}V${y1+r}q0 ${-r} ${r} ${-r}H${cx+w/2-r}q${r} 0 ${r} ${r}V${y0}Z`,fill:c}))};
   bar(0,x.m,"var(--s1)",!x.g);if(x.g)bar(x.m+Math.min(x.m?top*2/(H-T-B):0,x.g*.5),x.m+x.g,"var(--s2)",true);
   if((d.length-1-i)%every==0)s.append(sv("text",{x:cx,y:H-9,"text-anchor":"middle"},x.x));
   const hit=sv("rect",{x:L+bw*i,y:T,width:bw,height:H-T-B,fill:"transparent"});
-  hit.onmousemove=e=>{const t=$("tip");t.replaceChildren(el("div",{},x.full),el("b",{},size(x.m+x.g)));if(x.g)t.append(el("div",{},`其中補算 ${size(x.g)}`));if(lim)t.append(el("div",{},`警報線 ${lim} GB`));t.style.display="block";t.style.left=Math.min(innerWidth-t.offsetWidth-8,e.clientX+12)+"px";t.style.top=Math.max(8,e.clientY-70)+"px"};
-  hit.onmouseleave=()=>$("tip").style.display="none";s.append(hit)});
+  const show=(px,py)=>{const t=$("tip"),none=x.c===0&&!x.m&&!x.g;t.replaceChildren(el("div",{},x.full),el("b",{},x.c==null&&!x.m&&!x.g?"還沒開始監測":none?"沒有資料":size(x.m+x.g)));if(x.g)t.append(el("div",{},`其中補算 ${size(x.g)}`));if(x.c!=null&&x.c<.95&&!none)t.append(el("div",{},`只有 ${pct(x.c)} 的時間有資料`));if(lim)t.append(el("div",{},`警報線 ${lim} GB`));t.style.display="block";t.style.left=Math.max(8,Math.min(innerWidth-t.offsetWidth-8,px+12))+"px";t.style.top=Math.max(8,py-70)+"px"};
+  hits.push(show);hit.onmousemove=e=>show(e.clientX,e.clientY);hit.onmouseleave=()=>$("tip").style.display="none";s.append(hit)});
+ let at=hits.length;s.onkeydown=e=>{if(e.key!="ArrowLeft"&&e.key!="ArrowRight")return;e.preventDefault();at=Math.max(0,Math.min(hits.length-1,at+(e.key=="ArrowLeft"?-1:1)));const b=s.getBoundingClientRect();hits[at](b.left+L+bw*(at+.5),b.top+H/2)};s.onblur=()=>$("tip").style.display="none";
+ $("tip").style.display="none";
  if(lim)s.append(sv("line",{x1:L,x2:W-R,y1:y(lim*1e9),y2:y(lim*1e9),stroke:"var(--ink2)","stroke-width":1.5,"stroke-dasharray":"6 4","pointer-events":"none"}),sv("text",{x:W-R+6,y:y(lim*1e9)+4},`警報線 ${lim} GB`));
  $("chart").replaceChildren(s);
  const key=(c,t)=>{const i=el("i");i.style.background=c;return el("span",{},i,t)};
- $("lg").replaceChildren(...(est?[key("var(--s1)","監測期間實際量到"),key("var(--s2)","監測關閉期間補算")]:[]));
- $("ctable").replaceChildren(table([["時間"],["實際量到","n"],["關閉期間補算","n"]],d.filter(x=>x.m+x.g).reverse().map(x=>[x.full,size(x.m),x.g?size(x.g):"-"])))}
+ const hk=key("","資料不完整，不等於沒寫入");hk.firstChild.className="hatch";$("lg").replaceChildren(...(est?[key("var(--s1)","監測期間實際量到"),key("var(--s2)","監測關閉期間補算（估計）")]:[]),...(holes?[hk]:[]));
+ $("ctable").replaceChildren(table([["時間"],["實際量到","n"],["關閉期間補算","n"],["資料完整度","n"]],d.filter(x=>x.c!=null||x.m+x.g).reverse().map(x=>[x.full,x.c===0&&!x.m?"沒有資料":size(x.m),x.g?size(x.g):"-",x.c==null?"-":pct(x.c)])))}
+const SURE={sure:"已確認",guess:"推估",unknown:"未知"};
 function src(){
- const k=S.svol+"|"+S.span,rows=D.sources[k],[tot,vis]=D.seen[k];
- $("ss").textContent=`${S.span}監測期間實際寫入 ${size(tot)}，看得出來源的約 ${size(vis)}。`+(vis<tot?`其餘 ${size(tot-vis)} 是原地改寫或系統紀錄，這個版本查不出是誰。`:"看得到的比實際多，是因為有些檔案還在排隊，或還沒寫進硬碟就被刪掉。");
- $("src").replaceChildren(table([["來源"],["寫入量","n"],["其中已刪除","n"],["使用中的程式"]],rows.map(r=>[el("div",{},r.name,el("div",{class:"path"},r.top||r.folder)),r.bytes?size(r.bytes):"不明",r.freed?size(r.freed):"-",r.prog||"-"])));
- $("procs").replaceChildren(table([["程式"],["輸出量","n"]],D.procs[S.span].map(p=>[p[0],size(p[1])])))}
+ const k=S.svol+"|"+S.span,rows=D.sources[k],[tot,vis,sure]=D.seen[k],bits=[["已確認",sure,"var(--s1)"],["推估",Math.max(0,vis-sure),"var(--s2)"],["未知",Math.max(0,tot-vis),""]];
+ $("ss").textContent=`${S.span}監測期間，${VN[S.svol]}實際寫入 ${size(tot)}。`;
+ $("parts").replaceChildren(...bits.filter(b=>b[1]>0).map(b=>{const i=el("i",{class:b[2]?"":"hatch"});i.style.flex=b[1]/tot;if(b[2])i.style.background=b[2];return i}));$("parts").setAttribute("aria-label",bits.map(b=>`${b[0]} ${size(b[1])}`).join("，"));
+ $("plg").replaceChildren(...bits.map(b=>{const i=el("i",{class:b[2]?"":"hatch"});if(b[2])i.style.background=b[2];return el("span",{},i,`${b[0]} ${b[1]>0?size(b[1]):"0"}`)}));
+ $("pnote").textContent="未知的部分，可能是直接改舊檔內容、系統自己的紀錄、還沒寫完的資料，或漏接的通知。沒有證據就不猜。";
+ $("src").replaceChildren(table([["來源"],["約寫入","n"],["可信程度"],["其中已刪除","n"],["當時開著檔的程式"]],rows.map(r=>[[el("div",{},r.name,el("div",{class:"path"},r.top||r.folder)),r.name],[r.bytes?size(r.bytes):r.rewrites?"量不明":"0",r.bytes],SURE[r.sure],[r.freed?size(r.freed):"-",r.freed],r.sure=="sure"?"Windows 本身":r.prog||"查不到"]),"src"));
+ const P=D.procs[S.span],by=P.rows.filter(p=>p.bytes>0);
+ $("progs").replaceChildren(table([["程式"],["可能寫進硬碟","n"]],by.map(p=>{const b=el("button",{type:"button",class:"who","aria-expanded":"false"},p.name);b.onclick=()=>open(b,p.name);return[[b,p.name],[size(p.bytes),p.bytes]]}),"progs",t=>{const b=[...t.querySelectorAll(".who")].find(x=>x.textContent==S.open);if(b)open(b,S.open,true)}));
+ const over=P.rows.filter(p=>p.over);
+ $("outnote").replaceChildren(el("div",{},`同一段時間，全部硬碟實際只寫入 ${size(P.disk)}。`),el("div",{},"下面是 Windows 記錄每個程式「送出去」的所有資料，包含網路、程式之間互傳，不能當成寫進硬碟的量。"),...(over.length?[el("div",{},`例如 ${over[0].name} 送出 ${size(over[0].output)}，比全部硬碟的寫入量還多，可見絕大部分沒有寫進硬碟。`)]:[]));
+ $("procs").replaceChildren(table([["程式"],["總輸出（含網路等）","n"]],P.rows.filter(p=>p.output).map(p=>[p.name,[size(p.output),p.output]]).sort((a,b)=>b[1][1]-a[1][1]),"procs"))}
+const DETAIL={};
+async function open(b,name,again){
+ const tr=b.closest("tr"),next=tr.nextElementSibling;
+ if(next&&next.className=="more"){next.remove();b.setAttribute("aria-expanded","false");S.open="";return}
+ for(const m of tr.parentNode.querySelectorAll(".more"))m.remove();for(const x of tr.parentNode.querySelectorAll(".who"))x.setAttribute("aria-expanded",x==b);
+ S.open=name;const td=el("td",{colspan:2}),key=name+"|"+S.span,row=el("tr",{class:"more"},td);tr.after(row);
+ const fill=p=>{const parts=[];
+  if(p.busiest&&p.output>p.disk)parts.push(el("div",{class:"note"},`這個程式總輸出 ${size(p.output)}，但全部硬碟只寫了 ${size(p.disk)}，所以絕大部分不是寫進硬碟。輸出最多的 ${p.busiest.time}，它送出 ${size(p.busiest.output)}，當時硬碟只寫了 ${size(p.busiest.disk)}。`));
+  const list=(fs,key)=>table([["檔案或資料夾"],["約寫入","n"],["時間"],["判斷依據"]],fs.map(f=>[[el("div",{class:"path"},f.exact?"":el("span",{class:"chip"},"整個資料夾"),f.exact?"":" ",f.path,...(f.top?[el("div",{},"例如 "+f.top)]:[])),f.path],[size(f.bytes),f.bytes],[f.time,f.ts],f.why]),key);
+  parts.push(list(p.files.slice(0,8),"files"));if(p.files.length>8)parts.push(el("details",{},el("summary",{},`其他 ${p.files.length-8} 筆`),list(p.files.slice(8),"files2")));
+  parts.push(el("p",{class:"sub"},"只列出較大的檔案。「當時開著」不能證明一定是它寫的。"));td.replaceChildren(...parts)};
+ if(DETAIL[key])fill(DETAIL[key]);else td.append(el("p",{class:"sub"},"讀取中"));
+ if(DETAIL[key]&&again&&DETAIL[key].at==D.now)return;
+ try{const p=await api("program",{name,span:S.span});p.at=D.now;DETAIL[key]=p;if(row.isConnected)fill(p)}catch(e){if(row.isConnected)td.replaceChildren(el("p",{class:"sub"},"讀不到："+e.message))}}
 function fields(){
- const rows=A.fields.map(f=>{const o=el("output"),i=el("input",{type:"range",min:f.min,max:f.max,step:f.step,"aria-label":f.title});i.value=f.value;i.dataset.key=f.key;i.dataset.def=f.default;
-  const show=()=>{o.textContent=`${+i.value} ${f.unit}`;i.style.setProperty("--p",(i.value-f.min)/(f.max-f.min)*100+"%")};i.oninput=show;show();
-  return el("div",{class:"row"},el("div",{},el("b",{},f.title),el("p",{},f.note)),i,o)});
- $("fields").replaceChildren(...rows.slice(0,5),el("details",{},el("summary",{},"更多設定"),...rows.slice(5)))}
+ const rows=A.fields.map(f=>{const n=el("input",{type:"number",min:f.min,max:f.max,step:f.step,"aria-label":f.title+"（數字）"}),i=el("input",{type:"range",min:f.min,max:f.max,step:f.step,"aria-label":f.title});i.value=f.value;i.dataset.key=f.key;i.dataset.def=f.default;
+  const show=()=>{n.value=+i.value;i.style.setProperty("--p",(i.value-f.min)/(f.max-f.min)*100+"%")};i.oninput=show;show();n.onchange=()=>{i.value=n.value===""?f.default:n.value;show()};
+  return el("div",{class:"row"},el("div",{},el("b",{},f.title),el("p",{},f.note)),i,el("label",{class:"num"},n,f.unit))});
+ $("fields").replaceChildren(...rows.slice(0,5),el("details",{},el("summary",{},"更多設定"),el("p",{class:"sub",id:"model"},(d=>d&&d.model?`你的系統碟：${d.model}（${size(d.size)}）。用型號加「TBW」到廠商網站查保固寫入量。`:"")(A.disks[0])),...rows.slice(5)))}
 function diskRows(){
  $("disks").replaceChildren(...A.disks.map(d=>{const i=el("input",{type:"checkbox",class:"switch",role:"switch","aria-label":`監測 ${d.vol} 槽`});i.checked=d.on;i.disabled=d.system;i.dataset.vol=d.vol;
   i.onchange=()=>{const on=[...$("disks").querySelectorAll("input")].filter(x=>x.checked).map(x=>x.dataset.vol);for(const x of $("disks").querySelectorAll("input"))x.disabled=true;go("disks",{on},"已套用")};
-  return el("div",{class:"row"},el("div",{},el("b",{},`${d.vol} 槽`),el("p",{},(kindOf(d)||"種類不明")+(d.system?"，系統槽":""))),i)}))}
+  return el("div",{class:"row"},el("div",{},el("b",{},`${d.vol} 槽`),el("p",{},[kindOf(d)||"種類不明",d.system?"系統槽":"",d.model,d.drive==null?"":`第 ${d.drive+1} 顆硬碟`].filter(Boolean).join("，"))),i)}))}
 let photo="";
 async function back(fresh){
  if(A.picture&&(fresh||!photo)){const r=await fetch("/api/picture",{headers:{"X-Token":TOKEN}});if(r.ok){if(photo)URL.revokeObjectURL(photo);photo=URL.createObjectURL(await r.blob());document.body.style.setProperty("--photo",`url(${photo})`)}}
@@ -216,17 +298,18 @@ async function shrink(file){
  for(const q of[.86,.7,.5]){const s=c.toDataURL("image/jpeg",q).split(",")[1];if(s.length<3.8e6)return s}throw Error("圖片太大")}
 function draw(){
  back();
- const e=D&&D.live&&(D.status.errors||[]).length,ok=A.live&&!e;
- $("dot").className="dot"+(ok?" ok":"");$("live").textContent=ok?"監測執行中":e?"有一部分停了，請停止後再開始":"監測沒有在執行";
+ const e=D&&D.live&&D.down.length,ok=A.live&&!e;stamp=Date.now();
+ $("dot").className="dot"+(ok?" ok":"");$("live").textContent=!A.live?"監測沒有在執行":(e?"有一部分看不到":"監測中")+(D&&!D.fresh?`，只有 ${D.saved} 的資料`:`，${A.clock} 更新`);$("ver").textContent=`硬碟監測 ${A.version}`;
  $("power").textContent=A.live?"停止監測":"開始監測";$("power").className="btn"+(A.live?" soft":"");$("power").disabled=false;$("auto").checked=A.autostart;$("ai").checked=A.ai;diskRows();
- if(!D){$("tiles").replaceChildren(el("div",{class:"card glass"},A.live?"另一個資料夾的硬碟監測正在執行。同時只能有一份在監測，請用那一份，或先停止它。":"還沒有紀錄，請按「開始監測」。"));return}
- disks();tiles();chart();src();
+ for(const id of["verdict","duo"])$(id).style.display=D?"":"none";for(const c of document.querySelectorAll("#p-home>.card:not(#verdict),#p-src>.card,#p-alert>.card"))c.style.display=D?"":"none";
+ if(!D){$("tiles").replaceChildren(el("div",{class:"card glass"},A.live?"另一個資料夾的硬碟監測正在執行。同時只能有一份在監測，請用那一份，或先停止它。":"第一次使用：按右上角「開始監測」就好，不用設定。它會在背景記錄硬碟寫了多少、可能是誰寫的，有異常才通知你。"));return}
+ disks();verdict();tiles();rank();if(S.tab=="home")chart();src();
  $("alerts").replaceChildren(...(D.alerts.length?D.alerts.map(a=>el("div",{class:"al"},el("time",{},a.t),el("b",{},a.title),el("pre",{},a.body))):[el("p",{class:"sub"},"沒有警報。")]));
- $("big").replaceChildren(table([["檔案"],["大小","n"],["建立時間","n"],["現在的狀況"],["哪個程式"]],D.big.map(b=>[el("span",{class:"path"},b.path),size(b.size),b.created,stateCell(b),b.prog])));
+ $("big").replaceChildren(table([["檔案"],["大小","n"],["建立時間","n"],["現在的狀況"],["可能是哪個程式"]],D.big.map(b=>[el("span",{class:"path"},b.path),[size(b.size),b.size],b.created,stateCell(b),b.prog||"查不到"]),"big"));
  $("ownsub").textContent=`紀錄寫在 ${D.data_disk[0]||"?"} 槽。不含開著這個畫面時的用量。`;
  $("own").replaceChildren(table([["日期"],["寫入","n"],["處理器平均","n"],["記憶體","n"],["執行時間","n"]],D.own.map(o=>[o.day,size(o.written),(o.sec?o.cpu/o.sec*100:0).toFixed(2)+"%",size(o.rss),(o.sec/3600).toFixed(1)+" 小時"])))}
 const go=async(name,body,msg)=>{try{const j=await api(name,body);draw();if(msg)toast(j.ok===false?"沒有成功，請再試一次":msg);return j.ok!==false}catch(e){toast("出錯了："+e.message);if(name!="state")try{await api("state");draw()}catch{}}};
-seg("tabs",[["home","總覽"],["src","誰寫的"],["alert","警報"],["set","設定"]],"tab",()=>{tab();if(S.tab!="set")go("state")});
+seg("tabs",[["home","總覽"],["src","誰寫的"],["alert","警報"],["set","設定"]],"tab",()=>{tab();if(S.tab!="set")go("state")});$("kind").setAttribute("role","group");$("kind").setAttribute("aria-label","時間單位");
 seg("kind",Object.entries(KN),"kind",chart);seg("span",["今天","最近 7 天","最近 30 天"].map(x=>[x,x]),"span",src);
 $("power").onclick=()=>{$("power").disabled=true;go(A.live?"stop":"start",{},A.live?"已停止監測":"已開始監測")};
 $("auto").onchange=e=>go("autostart",{on:e.target.checked},e.target.checked?"開機會自動執行":"已取消開機自動執行");
@@ -240,6 +323,12 @@ $("clear").onclick=async e=>{const b=e.target;
 $("notice").onclick=()=>go("notice",{});
 $("reset").onclick=()=>{for(const i of $("fields").querySelectorAll("input")){i.value=i.dataset.def;i.oninput()}toast("已換成預設值，按「儲存」才會生效")};
 addEventListener("resize",()=>{if(D&&S.tab=="home")chart()});
+// 看得到畫面時每分鐘更新一次；縮小或被關掉就不更新。數字走記憶體，不會多寫硬碟
+let stamp=0,busy=false;
+async function refresh(){if(busy)return;busy=true;$("again").classList.add("busy");try{await api("state");draw()}catch(e){$("dot").className="dot";$("live").textContent=`更新失敗，畫面是 ${A?A.clock:"之前"} 的資料`}busy=false;$("again").classList.remove("busy")}
+$("again").onclick=()=>refresh();
+const due=()=>{if(!document.hidden&&S.tab!="set"&&Date.now()-stamp>=60000)refresh()};
+setInterval(due,5000);document.addEventListener("visibilitychange",due);addEventListener("focus",due);
 tab();go("state").then(()=>{if(A)fields()});
 </script>
 </body>

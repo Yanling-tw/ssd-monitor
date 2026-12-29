@@ -51,6 +51,17 @@ def save_now():
     return saved.wait(8)
 
 
+def peek():
+    """請監測程式把最新數字放到記憶體（不存檔）。拿不到就回傳 None，改看上次存檔的。"""
+    try:
+        live, ready = win.Live(), win.Event("peeked")
+        ready.reset()
+        win.Event("peek").set()
+        return live.get() if ready.wait(8) else None
+    except (OSError, ValueError):
+        return None
+
+
 def _command():
     return " ".join(a if a.startswith("-") else f'"{a}"' for a in command("monitor", quiet=True))
 

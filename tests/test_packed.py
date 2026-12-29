@@ -24,10 +24,22 @@ EXE = DIR / "硬碟監測" / "硬碟監測.exe"
 ENV = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")} | {"PATH": r"C:\Windows\System32;C:\Windows"}
 
 
+BEFORE = {p for (p, _), v in win.processes().items() if v[0] == EXE.name}   # 使用者自己正在用的，不算也不動
+
+
+def wipe():
+    """清掉測試資料夾。畫面的元件要幾秒才會完全結束，所以多試幾次。"""
+    for _ in range(40):
+        shutil.rmtree(DIR, ignore_errors=True)
+        if not DIR.exists():
+            return
+        time.sleep(0.5)
+
+
 class Packed(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        shutil.rmtree(DIR, ignore_errors=True)
+        wipe()
         with zipfile.ZipFile(max((HERE.parent / "dist").glob("*.zip"), key=lambda p: p.stat().st_mtime)) as z:
             names = z.namelist()
             assert not [n for n in names if "/data/" in n or n.endswith((".db", ".log", ".json"))], "壓縮檔裡有個人紀錄"
@@ -37,10 +49,10 @@ class Packed(unittest.TestCase):
     def tearDownClass(cls):
         ctl.stop()
         time.sleep(1)
-        shutil.rmtree(DIR, ignore_errors=True)
+        wipe()
 
     def pids(self):
-        return [p for (p, _), v in win.processes().items() if v[0] == EXE.name]
+        return [p for (p, _), v in win.processes().items() if v[0] == EXE.name and p not in BEFORE]
 
     @staticmethod
     def window(pid, cls=glass.Window.CLASS):
@@ -123,6 +135,80 @@ class Packed(unittest.TestCase):
             view.wait(20)
         time.sleep(1)
         self.assertEqual(self.pids(), [])
+
+
+class Single(unittest.TestCase):
+    """單一 exe：第一次解開、之後不再解開、換新版時保留紀錄並接著監測。"""
+
+    def setUp(self):
+        wipe()
+        DIR.mkdir()
+        self.one = DIR / "硬碟監測-新.exe"
+        shutil.copy2(max((HERE.parent / "dist").glob("硬碟監測-*.exe"), key=lambda p: p.stat().st_mtime), self.one)
+
+    def tearDown(self):
+        ctl.stop()
+        time.sleep(1)
+        wipe()
+
+    def open(self):
+        """打開單一 exe，等畫面出現後關掉。回傳畫面顯示的狀態。"""
+        self.assertEqual(subprocess.run([str(self.one)], env=ENV, cwd=DIR, timeout=60).returncode, 0)
+        for _ in range(60):
+            time.sleep(0.5)
+            pids = [p for (p, _), v in win.processes().items() if v[0] == EXE.name and p not in BEFORE]
+            shown = [h for h in map(Packed.window, pids) if h]
+            if shown:
+                break
+        self.assertTrue(shown, "畫面沒有打開")
+        base, token = (EXE.parent / "data" / "url.txt").read_text("utf-8").split("/?")
+        with urllib.request.urlopen(urllib.request.Request(base + "/api/state", headers={"X-Token": token}), timeout=40) as f:
+            state = json.loads(f.read())
+        glass.u.PostMessageW(shown[0], 0x10, 0, 0)
+        for _ in range(40):
+            time.sleep(0.5)
+            free = win.single_instance("app")            # 搶得到代表畫面真的結束了
+            if free:
+                win.k.CloseHandle(free)
+                break
+        self.assertTrue(free, "關掉畫面後程式沒有結束")          # 載入到一半就關，曾經會誤開瀏覽器
+        return state
+
+    def test_first_run_reopen_and_update(self):
+        s = self.open()
+        self.assertFalse(s["live"])
+        mark = EXE.parent / "_internal" / "build.txt"
+        version, build = mark.read_text("utf-8").split()
+        self.assertEqual(version, s["version"])
+        before = mark.stat().st_mtime_ns, EXE.stat().st_mtime_ns, EXE.stat().st_ctime_ns
+        self.open()
+        self.assertEqual(before, (mark.stat().st_mtime_ns, EXE.stat().st_mtime_ns, EXE.stat().st_ctime_ns))   # 第二次沒有重寫
+
+        subprocess.Popen([str(EXE), "--monitor"], env=ENV, cwd=EXE.parent)      # 舊版正在監測
+        self.assertTrue(ctl._until(True, 15))
+        time.sleep(3)
+        (EXE.parent / "設定.json").write_text('{"SSD保固寫入量_TB": 300}', "utf-8")
+        (EXE.parent / "data" / "別刪我.txt").write_text("x", "utf-8")
+        (EXE.parent / "_internal" / "舊檔.txt").write_text("x", "utf-8")
+        mark.write_text("0.9.0 old", "utf-8")
+        note = subprocess.Popen([str(EXE), "--popup"], stdin=subprocess.PIPE, env=ENV)          # 有通知開著也要能更新
+        note.stdin.write(json.dumps(dict(items=[dict(title="測試視窗", body="馬上自動關閉")]), ensure_ascii=False).encode("utf-8"))
+        note.stdin.close()
+        time.sleep(3)
+        s = self.open()
+        note.wait(5)
+        self.assertTrue(s["live"], "更新後要接著監測")
+        self.assertEqual(s["report"]["tbw"], 300)
+        self.assertTrue((EXE.parent / "data" / "別刪我.txt").exists())
+        self.assertFalse((EXE.parent / "_internal" / "舊檔.txt").exists())
+        self.assertEqual(mark.read_text("utf-8").split(), [version, build])
+        self.assertFalse((EXE.parent / "data" / "error.log").exists())
+
+        self.assertTrue(ctl.stop())
+        time.sleep(2)
+        mark.write_text("99.0.0 newer", "utf-8")                                # 旁邊的比較新：不能降版
+        self.open()
+        self.assertEqual(mark.read_text("utf-8"), "99.0.0 newer")
 
 
 if __name__ == "__main__":

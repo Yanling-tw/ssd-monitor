@@ -59,6 +59,20 @@ class AppTest(unittest.TestCase):
         code, body = self.ask("/api/config", self.token, b'{"a":1}')
         self.assertEqual((code, json.loads(body)["ok"], self.called.pop()), (200, True, {"a": 1}))
 
+    def test_program_detail_and_version(self):
+        with mock.patch.object(app.report, "program", return_value={"name": "a.exe"}) as f, mock.patch.object(app.ctl, "running", return_value=False):
+            code, body = self.ask("/api/program", self.token, json.dumps(dict(name="a.exe", span="今天")).encode())
+        self.assertEqual((code, json.loads(body)["program"]["name"], f.call_args[0][:2]), (200, "a.exe", ("a.exe", "今天")))
+        self.assertEqual(self.ask("/api/program", None, b"{}")[0], 404)
+        self.assertEqual(app.VERSION, (Path(app.HERE).parent / "VERSION").read_text("utf-8").strip())
+
+    def test_page_refreshes_by_itself(self):
+        page = (app.HERE / "app.html").read_text("utf-8")
+        for need in ("setInterval(due", "document.hidden", 'id="again"', "立即更新"):
+            self.assertIn(need, page)
+        for wrong in ("原地改寫或系統紀錄，這個版本", "使用中的程式", "輸出量（輔助參考）"):   # 會讓人誤判的舊說法
+            self.assertNotIn(wrong, page)
+
     def test_clear_only_removes_own_records(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as d, mock.patch.object(app, "ROOT", Path(d)), \
                 mock.patch.object(app.ctl, "running", return_value=True), mock.patch.object(app.ctl, "stop", return_value=False) as stop, \

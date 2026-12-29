@@ -12,6 +12,7 @@ import secrets
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -31,13 +32,20 @@ BROWSERS = [Path(os.environ.get(v, "")) / p for p in (r"Microsoft\Edge\Applicati
 
 def state():
     live = ctl.running()
-    if live:
-        ctl.save_now()
     cfg = load_config()
     disks = [dict(d, on=d["system"] or not cfg[DISKS] or d["vol"] in cfg[DISKS]) for d in win.volumes()]
-    return dict(live=live, autostart=ctl.autostart(), ai=cfg[AI], back=cfg[BACK], picture=PICTURE.is_file(), disks=disks, report=report.collect(ROOT, live),
+    return dict(live=live, autostart=ctl.autostart(), ai=cfg[AI], back=cfg[BACK], picture=PICTURE.is_file(), disks=disks, report=report.collect(ROOT, ctl.peek if live else False), clock=time.strftime("%H:%M"),
+                version=VERSION,
                 fields=[dict(key=k, value=cfg[k], default=f[0], min=f[1], max=f[2], step=f[3], unit=f[4], title=f[5], note=f[6])
                         for k, f in FIELDS.items()])
+
+
+def program(body):
+    """點開一個程式看明細。"""
+    return dict(program=report.program(str(body.get("name")), body.get("span"), ROOT, ctl.peek if ctl.running() else False))
+
+
+VERSION = (HERE / "VERSION" if (HERE / "VERSION").is_file() else HERE.parent / "VERSION").read_text("utf-8").strip()
 
 
 def configure(body):
@@ -132,12 +140,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         name = self.path.removeprefix("/api/")
         size = int(self.headers.get("Content-Length") or 0)
-        if name not in ACTIONS or not 0 <= size <= (4_000_000 if name == "back" else 10000) or not self.allowed(self.headers.get("X-Token", "")):
+        if name not in (*ACTIONS, "program") or not 0 <= size <= (4_000_000 if name == "back" else 10000) or not self.allowed(self.headers.get("X-Token", "")):
+            self.rfile.read(max(0, min(size, 10000)))    # 先收完再拒絕，對方才收得到回覆
             return self.reply(404)
 
         def act():
             body = json.loads(self.rfile.read(size) or b"{}")
-            ok = ACTIONS[name](body if isinstance(body, dict) else {})
+            body = body if isinstance(body, dict) else {}
+            if name == "program":
+                return program(body)
+            ok = ACTIONS[name](body)
             return dict(state(), ok=ok is not False or (name == "autostart" and body.get("on") is not True))
         self.run(act)
 

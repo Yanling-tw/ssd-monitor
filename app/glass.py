@@ -189,7 +189,7 @@ class Window:
     def __init__(self, title, size, url, profile, icon):
         self.url, self.profile, self.error, self.web, self.control, self.keep = url, str(profile), None, None, None, []
         self.moving = self.shown = self.solid = False   # solid：網頁有自己的背景，不需要透出桌面
-        self.ring = None
+        self.ring, self.closed = None, False            # closed：使用者自己關的，不是打不開
         dll = ctypes.WinDLL(_runtime())
         self.create = ctypes.WINFUNCTYPE(HR, w.BOOL, ctypes.c_int, w.LPCWSTR, P, P)(("CreateWebViewEnvironmentWithOptionsInternal", dll))
         if ole.CoInitializeEx(None, 2) < 0:
@@ -347,7 +347,9 @@ class Window:
             if msg == 0x85 or msg == 0x86:               # 系統不要自己畫邊框
                 return 1
             if msg == 0x5:
-                if wp != 1:                              # 縮到最小時不用管
+                if self.control:                         # 縮到最小時讓網頁休息，不更新畫面
+                    _call(self.control, 4, int(wp != 1), types=(w.BOOL,))
+                if wp != 1:
                     self._edge()
                     self._fit()
             elif msg == 0x24:                            # 最小尺寸
@@ -372,6 +374,7 @@ class Window:
             elif msg == 0x7 and self.control:
                 _call(self.control, 12, 0, types=(ctypes.c_int,))
             elif msg == 0x10:
+                self.closed = self.closed or not self.error
                 control, self.control = self.control, None
                 if control:
                     _call(control, 24)
@@ -389,5 +392,5 @@ class Window:
         while u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             u.TranslateMessage(ctypes.byref(msg))
             u.DispatchMessageW(ctypes.byref(msg))
-        if self.error and not self.web:  # 還沒顯示過就失敗
+        if self.error and not self.web and not self.closed:  # 還沒顯示過就失敗
             raise OSError(str(self.error))

@@ -1,9 +1,12 @@
 """打包成 exe。改完程式後執行：python pack.py
 
 第一次要先準備打包工具（從 PyPI 下載約 3 MB，只裝在 build 資料夾）：python pack.py --setup
-成品：dist\\硬碟監測\\硬碟監測.exe，以及可以傳給別人的 dist\\硬碟監測-版本.zip。
+成品：dist\\硬碟監測\\硬碟監測.exe（自己用），以及可以傳給別人的 dist\\硬碟監測-版本.exe（單一檔案）和 .zip。
+單一檔案用 Windows 內建的 C# 編譯器製作，不用另外下載。
 重新打包只換掉程式，不動 dist\\硬碟監測 裡的設定和紀錄。
+只想做成品、不換掉正在用的那份：python pack.py --no-install
 """
+import hashlib
 import os
 import shutil
 import subprocess
@@ -14,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BUILD, NAME = ROOT / "build", "硬碟監測"
 ENV = BUILD / "env" / "Scripts" / "python.exe"
+CSC = Path(os.environ["WINDIR"]) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 FRESH, DIST = BUILD / "out" / NAME, ROOT / "dist" / NAME
 
 
@@ -40,6 +44,23 @@ def check_idle():
         sys.exit("打包版還在執行。請先按「停止監測」並關掉畫面，再打包一次。什麼都還沒改動。")
 
 
+def single(version, out):
+    """把整個程式包進一個 exe。第一次執行時解開到旁邊的資料夾，之後只負責打開。"""
+    work, payload = BUILD / "single", BUILD / "single" / "payload.zip"
+    work.mkdir(exist_ok=True)
+    with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in sorted(FRESH.rglob("*")):
+            if f.is_file():
+                z.write(f, f.relative_to(FRESH))
+    build = hashlib.sha256(payload.read_bytes()).hexdigest()[:16]
+    code = (ROOT / "pack" / "單一exe.cs").read_text("utf-8").replace("@VERSION@", version).replace("@BUILD@", build)
+    (work / "main.cs").write_text(code, "utf-8-sig")
+    call(CSC, "/nologo", "/target:winexe", "/optimize+", "/platform:x64", f"/out:{out}", f"/win32icon:{ROOT / 'app' / 'icon.ico'}",
+         f"/win32manifest:{ROOT / 'pack' / '單一exe.manifest'}", f"/resource:{payload},payload", "/r:System.Windows.Forms.dll",
+         "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll", work / "main.cs")
+    return build
+
+
 def install():
     """把新程式放進 dist，只換程式檔。"""
     check_idle()
@@ -48,7 +69,9 @@ def install():
 
 
 def main():
-    check_idle()
+    keep = "--no-install" in sys.argv        # 只做成品，不換掉 dist\\硬碟監測（正在使用時用這個）
+    if not keep:
+        check_idle()
     if "--setup" in sys.argv:
         setup()
     if not ENV.exists():
@@ -58,14 +81,21 @@ def main():
     shutil.copy2(ROOT / "使用說明.txt", FRESH)
     shutil.copy2(ROOT / "LICENSE", FRESH / "LICENSE.txt")
     shutil.copy2(Path(sys.base_prefix) / "LICENSE.txt", FRESH / "Python授權.txt")
-    install()
-    out = DIST.parent / f"{NAME}-{(ROOT / 'VERSION').read_text('utf-8').strip()}.zip"
+    version = (ROOT / "VERSION").read_text("utf-8").strip()
+    one = DIST.parent / f"{NAME}-{version}.exe"
+    build = single(version, one)
+    if not keep:
+        install()
+        (DIST / "_internal" / "build.txt").write_text(f"{version} {build}", "utf-8")
+    out = one.with_suffix(".zip")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(FRESH.rglob("*")):
             if f.is_file():
                 z.write(f, Path(NAME) / f.relative_to(FRESH))
     size = sum(f.stat().st_size for f in FRESH.rglob("*") if f.is_file())
-    print(f"完成：{DIST}（{size / 1e6:.0f} MB）\n壓縮檔：{out}（{out.stat().st_size / 1e6:.0f} MB）")
+    print(f"完成：{DIST}（{size / 1e6:.0f} MB）\n單一檔案：{one}（{one.stat().st_size / 1e6:.0f} MB）\n壓縮檔：{out}（{out.stat().st_size / 1e6:.0f} MB）")
+    for f in (one, out):
+        print(hashlib.sha256(f.read_bytes()).hexdigest(), f.name)
 
 
 if __name__ == "__main__":

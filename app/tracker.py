@@ -1,18 +1,40 @@
-"""把檔案變動通知換算成「誰寫了多少」，並找出大檔與暴增的資料夾。純運算，不碰硬碟。"""
+"""把檔案變動通知換算成「誰寫了多少」，並找出大檔與暴增的資料夾。純運算，不碰硬碟。
+
+檔案變大不等於真的寫進硬碟（可能只是預留空間，或寫完馬上刪掉）。所以每分鐘跟硬碟計數器對帳：
+同一段時間硬碟沒有寫那麼多，超出的部分就不列入。對得上的量也仍然是「推估」。
+"""
 import re
-from collections import OrderedDict, defaultdict
+from collections import OrderedDict, defaultdict, deque
 from functools import lru_cache
 
 ADDED, REMOVED, MODIFIED, RENAMED_OLD, RENAMED_NEW = 1, 2, 3, 4, 5
 EXT_ID = re.compile(r"\\(?:chrome-extension_|(?:local|sync|managed) extension settings\\|dnr extension rules\\|extensions\\|ext\\)([a-p]{32})", re.I)
 SITE = re.compile(r"\\(?:https?|file)_[^\\]*", re.I)
 APPS = [(re.compile(p, re.I), n) for p, n in (
-    (r"\\google\\chrome\\", "Chrome"), (r"\\microsoft\\edge\\", "Edge"),
-    (r"\\\.claude\\|\\claude(-data)?\\|\\anthropicclaude\\", "Claude"), (r"\\\.codex\\|\\codex\\", "Codex"),
+    (r"\\google\\chrome\\", "Chrome"), (r"\\microsoft\\edge(webview)?\\", "Edge"),
+    # 只認程式自己的資料夾；使用者剛好取名 claude、codex 的專案資料夾不算
+    (r"\\\.antigravity[^\\]*\\|\\\.gemini\\antigravity[^\\]*\\|\\appdata\\(local|roaming)\\(programs\\)?antigravity[^\\]*\\", "Antigravity"),
+    (r"\\\.claude\\|\\appdata\\(local|roaming)\\(programs\\)?(anthropic)?claude(-data|-3p)?\\|\\(packages|windowsapps)\\claude_", "Claude"),
+    (r"\\\.codex\\|\\appdata\\(local|roaming)\\(programs\\|openai\\)?codex\\|\\(packages|windowsapps)\\openai\.codex_", "Codex"),
     (r"\\([\w]+-)?target[^\\]*\\(.*\\)?(debug|release)\\", "編譯產生的檔案"), (r"\\steam\\", "Steam"),
     (r"\\kaspersky lab\\", "卡巴斯基"), (r"\\google\\drivefs\\", "Google 雲端硬碟"),
     (r"^.:\\windows\\softwaredistribution\\|\\usoprivate\\", "Windows 更新"),
+    (r"^.:\\system volume information\\", "Windows 還原點"), (r"\\appdata\\roaming\\microsoft\\windows\\", "Windows 個人設定（含桌布）"),
     (r"\\appdata\\local\\temp\\", "暫存區"), (r"^.:\\windows\\", "Windows 系統"))]
+# 這幾個檔由 Windows 直接管理：變大只是預留空間，不是寫入。分頁檔真正寫了多少，另外由系統計數器得知
+RESERVED = re.compile(r"^(pagefile|swapfile|hiberfil)\.sys$", re.I)
+KEEP_FILES = 5                       # 每個來源記住寫最多的幾個檔案
+PATIENCE = 3                         # 檔案變大後，最多等硬碟計數器幾分鐘
+CARRY = 10                           # 反過來：硬碟先寫、幾分鐘內才收到檔案通知，也算對得上
+
+
+def share(want, have):
+    """把 have 分給各個需求，小的先滿足。大得離譜的（多半是預留空間）排最後，不會擠掉別人。"""
+    got, left = [0] * len(want), have
+    for n, i in enumerate(sorted(range(len(want)), key=want.__getitem__)):
+        got[i] = max(0, min(want[i], left // (len(want) - n)))
+        left -= got[i]
+    return got
 
 
 @lru_cache(4096)
@@ -35,6 +57,8 @@ def classify(folder):
     for rx, name in APPS:
         if rx.search(probe):
             return name, m and m[1].lower(), short
+    if len(parts) == 1:
+        return parts[0][0].upper() + " 槽最外層的檔案", None, short
     at = 1
     if low[1:2] == ["users"]:
         at = 5 if low[3:4] == ["appdata"] else 3
@@ -44,11 +68,12 @@ def classify(folder):
 
 
 class _File:
-    __slots__ = ("size", "folder", "marks", "new", "alerted", "probed", "prog", "wrote")
+    __slots__ = ("size", "folder", "marks", "new", "alerted", "probed", "prog", "wrote", "since")
 
     def __init__(self, size, folder, new):
         self.size, self.folder, self.new = size, folder, new
         self.marks, self.alerted, self.probed, self.prog = (), False, False, ""
+        self.since = (-1, 0, 0)   # (第幾個小時, 這小時變大多少, 第一次看到的時間)
         self.wrote = 0      # 監測期間看到它寫了多少；刪掉時就是「寫完又刪掉」的量
 
 
@@ -59,7 +84,11 @@ class Tracker:
         self.big, self.probe, self.max_files, self.system = big_bytes, probe, max_files, system
         self.files = OrderedDict()
         self.buckets = defaultdict(lambda: defaultdict(int))  # 分鐘 → {(磁碟, 資料夾): 淨增}
-        self.hour = {}      # (磁碟, 來源, 擴充代號, 資料夾) → [寫入量, 改寫次數, 最大檔, 最大檔寫入量, 使用中的程式, 已刪除的量]
+        self.hour = {}      # (磁碟, 來源, 擴充代號, 資料夾) → [變大的量, 內容更新次數, 最大檔, 最大檔的量, 當時開著檔的程式, 已刪除的量, 對得上硬碟計數器的量, {路徑: [遮過網址的路徑, 量, 起, 迄, 程式]}]
+        self.pend = defaultdict(lambda: deque([{}], PATIENCE))   # 磁碟 → 最近幾分鐘還沒對帳的 {來源: [量, 其中已刪除]}
+        self.spare = defaultdict(lambda: deque(maxlen=CARRY))    # 磁碟 → 最近幾分鐘硬碟寫了、還沒有檔案認領的量
+        self.turn = 0       # 第幾個小時
+        self.probes = 0     # 這一分鐘查了幾次「誰開著」，避免查太多
         self.visible = defaultdict(int)
         self.big_found = []
         self.folders = {}
@@ -70,6 +99,15 @@ class Tracker:
 
     def event(self, vol, act, name, size, fid, created, now):
         path = f"{vol}:\\{name}"
+        if RESERVED.match(name):
+            f = self.files.get((vol, fid))
+            if f is None:
+                self.files[vol, fid] = _File(size if now - created >= 60 else 0, vol + ":", False)
+                return
+            if size - f.size >= self.big:
+                self.big_found.append(dict(path=path, size=size, created=created, new=False, vol=vol, prog="", fid=fid, grown=size - f.size))
+            f.size = size
+            return
         folder = path.rpartition("\\")[0]
         folder = self.folders.setdefault(folder, folder)
         key = vol, fid
@@ -121,11 +159,40 @@ class Tracker:
 
     def _row(self, vol, folder):
         src, ext, short = classify(folder)
-        return self.hour.setdefault((vol, src, ext, short), [0, 0, "", 0, "", 0])
+        return self.hour.setdefault((vol, src, ext, short), [0, 0, "", 0, "", 0, 0, {}])
 
     def _freed(self, key, item):
-        f = item[0]
-        self._row(key[0], f.folder)[5] += f.wrote
+        f, vol = item[0], key[0]
+        self._row(vol, f.folder)[5] += f.wrote
+        left, src = f.wrote, (vol, *classify(f.folder))
+        for gen in reversed(self.pend[vol]):   # 已經刪掉的最後才對帳：可能還沒寫進硬碟就沒了
+            p = gen.get(src)
+            if p and left:
+                n = min(left, p[0] - p[1])
+                p[1] += n
+                left -= n
+
+    def reconcile(self, vol, written):
+        """每分鐘一次：written 是這分鐘硬碟真正寫了多少，分給檔案變大的來源。"""
+        self.probes = 0
+        gens, spare = self.pend[vol], self.spare[vol]
+        spare.append(max(0, written))
+        for part in (0, 1):                    # 先算還在的檔，再算已刪除的
+            for gen in gens:
+                keys = [s for s, p in gen.items() if (p[1] if part else p[0] - p[1]) > 0]
+                want = [gen[s][1] if part else gen[s][0] - gen[s][1] for s in keys]
+                have = sum(spare)
+                if not have or not keys:
+                    continue
+                for s, n in zip(keys, share(want, have)):
+                    gen[s][0] -= n
+                    gen[s][1] -= n * part
+                    self.hour.setdefault(s, [0, 0, "", 0, "", 0, 0, {}])[6] += n
+                    for i in range(len(spare)):
+                        used = min(n, spare[i])
+                        spare[i] -= used
+                        n -= used
+        gens.append({})                        # 太久沒對上的自動丟掉
 
     def settle(self, now, still_there=lambda vol, fid: False):
         """消失超過 5 秒還沒在別處出現，才算真的刪除。大一點的檔再確認是不是還有另一個名字（硬連結）。"""
@@ -150,14 +217,26 @@ class Tracker:
         f.wrote += grown
         row = self._row(vol, f.folder)
         row[0] += grown
+        p = self.pend[vol][-1].setdefault((vol, *classify(f.folder)), [0, 0])
+        p[0] += grown
         mine = max(grown, sum(b for _, b in f.marks))
         if mine > row[3]:
             row[2], row[3] = SITE.sub(r"\\（網站資料）", path), mine
         # 系統槽每個資料夾每小時查一次「誰開著這個檔」；其他磁碟只在大檔時查，避免干擾編譯
-        if not f.probed and (row[0] >= 4e6 and not row[4] and vol == self.system or f.size >= 1e9):
+        if not f.probed and (row[0] >= 4e6 and (not row[4] or mine >= 4e6) and vol == self.system and self.probes < 40 or f.size >= 1e9):
             f.probed = True
+            self.probes += 1
             f.prog = self.probe(path) or f.prog
             row[4] = f.prog or row[4]
+        turn, amount, start = f.since
+        f.since = turn, amount, start = (turn, amount + grown, start) if turn == self.turn else (self.turn, grown, now)
+        top = row[7]
+        if path not in top and len(top) >= KEEP_FILES:
+            least = min(top, key=lambda i: top[i][1])
+            if top[least][1] >= amount:
+                return
+            del top[least]
+        top[path] = [SITE.sub(r"\\（網站資料）", path), amount, start, now, f.prog]
 
     def _uncount(self, vol, f):
         for minute, b in f.marks:
@@ -187,8 +266,10 @@ class Tracker:
                 self.event(key[0], MODIFIED, path[3:], size, key[1], created, now)
 
     def add_known(self, vol, name, folder, amount):
-        """加入由系統計數器得知的寫入（例如分頁檔）。"""
-        self.hour.setdefault((vol, name, None, folder), [0, 0, "", 0, "", 0])[0] += amount
+        """加入由系統計數器得知的寫入（例如分頁檔）。這是確定的量，不用對帳。"""
+        row = self.hour.setdefault((vol, name, None, folder), [0, 0, "", 0, "", 0, 0, {}])
+        row[0] += amount
+        row[6] += amount
         self.visible[vol] += amount
 
     def surges(self, now, limit, skip=()):
@@ -213,6 +294,7 @@ class Tracker:
     def take_hour(self):
         """交出這一小時的彙整並歸零。"""
         rows, vis = self.hour, dict(self.visible)
+        self.turn += 1
         self.hour, self.visible = {}, defaultdict(int)
         self.folders.clear()
         return rows, vis

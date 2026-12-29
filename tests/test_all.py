@@ -4,14 +4,18 @@ import sqlite3
 import struct
 import sys
 import tempfile
+import threading
 import time
+import tracemalloc
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 import monitor as mon  # noqa: E402
 import report  # noqa: E402
 import win  # noqa: E402
+import ctl  # noqa: E402
 from store import Store, day_start, hour_start  # noqa: E402
 from tracker import ADDED, MODIFIED, REMOVED, RENAMED_NEW, RENAMED_OLD, Tracker, classify  # noqa: E402
 
@@ -34,6 +38,7 @@ class FakeApi:
     def disk_written(self, v): return self.disk[v]
     def smart(self, v): return dict(self.health)
     def boot_time(self): return self.boot
+    def boot_id(self): return int(self.boot)
     def pagefile_pages(self): return self.pages
     def processes(self): return dict(self.procs)
     def pids_using(self, path): return self.using
@@ -161,9 +166,13 @@ class TrackerTest(unittest.TestCase):
         r = classify(r"C:\Users\u\AppData\Local\Google\Chrome\User Data\Default\IndexedDB\https_secret.example.com_0.indexeddb.blob")
         self.assertNotIn("secret", "".join(map(str, r)))
         self.assertEqual(classify(r"D:\p\vl-target-g407\debug\deps")[0], "編譯產生的檔案")
+        for path, want in ((r"C:\Users\u\AppData\Roaming\Antigravity\Cache", "Antigravity"), (r"C:\Users\u\.gemini\antigravity\x", "Antigravity"),
+                           (r"C:\Users\u\AppData\Roaming\Claude\x", "Claude"), (r"C:\Users\u\.codex\x", "Codex")):
+            self.assertEqual(classify(path)[0], want)
+        self.assertNotEqual(classify(r"D:\work\claude\src")[0], "Claude")    # 只是資料夾剛好同名
         rules = r"C:\Users\u\AppData\Local\Google\Chrome\User Data\Default\DNR Extension Rules\ddkjiahejlhfcafbddmgiahcphecmpfh"
         self.assertEqual(classify(rules)[1], "ddkjiahejlhfcafbddmgiahcphecmpfh")
-        self.assertEqual(classify("C:")[0], "C:")
+        self.assertEqual(classify("C:")[0], "C 槽最外層的檔案")
 
     def test_parse_record(self):
         name = "a\\b.txt".encode("utf-16-le")
@@ -429,7 +438,286 @@ class MonitorTest(unittest.TestCase):
         self.assertFalse(d["life"]["ready"])  # 資料太少不亂估
         self.m.store.db.execute("INSERT INTO smart VALUES(?,?,0,0,0,0,0)", (int(self.t - 10 * 86400), 9 * 10**12))
         f = report.collect(self.root, True, self.t)["life"]
+        self.assertEqual((f["ready"], f["set"]), (False, False))          # 還沒設定保固值：不猜
+        (self.root / "設定.json").write_text(json.dumps({"SSD保固寫入量_TB": 110}), "utf-8")
+        f = report.collect(self.root, True, self.t)["life"]
         self.assertAlmostEqual(f["days"], 1000, delta=1)  # 10 天寫 1 TB，剩 100 TB → 1000 天
+        self.assertEqual(f["text"], "約 3 年")
+
+
+    # ---- 資料可不可信 ----
+    def real(self, name=None):
+        return sum(r[9] for r in self.m.merged_sources() if name is None or r[1] == name)
+
+    def make_file(self, path, size, fid=1, vol="C", created=None):
+        self.m.on_files(vol, [(ADDED, path, 0, fid, created or self.t), (MODIFIED, path, size, fid, created or self.t)])
+
+    def test_reserved_space_is_not_a_write(self):
+        self.make_file(r"Games\a.bin", 20 * GB)          # 先佔 20 GB，硬碟其實只寫了 1 GB
+        self.step(c=1 * GB)
+        self.step(minutes=20)
+        self.assertEqual(self.real(), 1 * GB)
+        self.step(c=5 * GB, minutes=1)                   # 很久以後才寫的，不能回頭算給它
+        self.assertEqual(self.real(), 1 * GB)
+
+    def test_big_reservation_does_not_hide_small_writer(self):
+        self.make_file(r"Games\a.bin", 20 * GB, 1)
+        self.make_file(r"Users\u\AppData\Local\Google\Chrome\x", 30 * MB, 2)
+        self.step(c=100 * MB)
+        self.assertEqual((self.real("Chrome"), self.real("Games")), (30 * MB, 70 * MB))
+
+    def test_pagefile_growth_is_not_a_write(self):
+        self.files((MODIFIED, "pagefile.sys", 6 * GB, 9, T0 - 9e6))
+        self.files((MODIFIED, "pagefile.sys", 27 * GB, 9, T0 - 9e6))
+        self.step(c=100 * MB)
+        self.assertEqual(self.real(), 0)
+        self.m.urgent()
+        self.assertIn("多佔用了", self.pop.titles[0])
+        self.assertIn("不等於寫入了這麼多", self.pop[0][0]["body"])
+
+    def test_same_size_rewrite_stays_unknown(self):
+        """資料庫直接改舊內容：檔案大小沒變。硬碟有寫，但不能硬說是誰。"""
+        for _ in range(30):
+            self.files((MODIFIED, r"Users\u\AppData\Roaming\app\state.db", 50 * MB, 3, T0 - 9e6))
+        self.step(c=800 * MB)
+        self.m.flush()
+        total, known, _ = report.collect(self.root, True, self.t)["seen"]["C|今天"]
+        self.assertEqual((total, known), (800 * MB, 0))
+
+    def test_short_lived_temp_files_are_capped(self):
+        for i in range(2000):                            # 產生 2 GB 暫存檔又馬上刪掉，多半沒真的寫進硬碟
+            self.files((ADDED, rf"tmp\{i}.tmp", 0, i + 10, self.t), (MODIFIED, rf"tmp\{i}.tmp", MB, i + 10, self.t), (REMOVED, rf"tmp\{i}.tmp", MB, i + 10, self.t))
+        self.make_file(r"keep\a.bin", 40 * MB, 5)
+        self.step(c=50 * MB, minutes=1)
+        self.step(minutes=5)
+        rows = {r[1]: (r[4], r[9]) for r in self.m.merged_sources()}
+        self.assertEqual(rows["keep"][1], 40 * MB)       # 還在的檔案優先對上
+        self.assertLessEqual(self.real(), 50 * MB)
+
+    def test_sources_never_exceed_the_disk(self):
+        for n in range(12):
+            self.make_file(rf"d{n}\x", 3 * GB, n + 1)
+            self.step(c=200 * MB, minutes=10)
+        self.m.flush()
+        d = report.collect(self.root, True, self.t)
+        for key, (total, known, sure) in d["seen"].items():
+            self.assertTrue(sure <= known <= total, key)
+            self.assertLessEqual(sum(r["bytes"] for r in d["sources"][key]), total)
+
+    def test_old_records_are_reconciled_when_shown(self):
+        """舊版把分頁檔變大和預留空間都算成寫入；舊紀錄不改，但顯示時要修正。"""
+        h = hour_start(self.t)
+        x = self.m.store.db.execute
+        x("INSERT OR REPLACE INTO hour VALUES(?,?,?,?,?)", (h, "C", 7 * GB, 23 * GB, 3600))
+        x("INSERT INTO src VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (h, "C", 0, "C:", "", "C:", 15 * GB, 1, "C:\\pagefile.sys", "", 0, None, None))
+        x("INSERT INTO src VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (h, "C", 1, "Chrome", "", "x", 8 * GB, 1, "x\\a", "chrome.exe", 0, None, None))
+        rows = report.collect(self.root, True, self.t)["sources"]["C|今天"]
+        self.assertEqual({r["name"]: r["bytes"] for r in rows if r["bytes"]}, {"Chrome": 7 * GB})
+
+    # ---- 資料缺口 ----
+    def test_overflow_is_recorded_with_time_and_disk(self):
+        self.step(minutes=3)
+        self.m.on_overflow("C")
+        self.m.flush()
+        d = report.collect(self.root, True, self.t)
+        self.assertEqual([(x["vol"], x["kind"]) for x in d["losses"]], [("C", "overflow")])
+
+    def test_watch_break_recovers_and_only_bothers_when_long(self):
+        self.m.on_error("D", OSError("拔掉了"))
+        self.step(minutes=2)
+        self.m.on_back("D")
+        self.step(minutes=10)
+        self.assertEqual(self.pop.titles, [])
+        self.m.on_error("D", OSError("又壞了"))
+        self.step(minutes=8)
+        self.assertEqual(self.pop.titles, ["D 槽看不到檔案變動"])
+        self.m.flush()
+        d = report.collect(self.root, True, self.t)
+        self.assertEqual(d["down"], ["D"])
+        self.assertEqual(d["verdict"]["level"], "watch")
+        self.assertEqual(len(d["losses"]), 2)
+
+    def test_sleep_is_marked_not_zero(self):
+        self.step(c=10 * MB, minutes=5)
+        self.t += 3 * 3600
+        self.m.tick()
+        self.m.flush()
+        d = report.collect(self.root, True, self.t)
+        self.assertEqual({x["kind"] for x in d["losses"]}, {"sleep"})
+
+    def test_missing_time_is_not_shown_as_zero(self):
+        self.step(c=10 * MB, minutes=30)
+        self.m.flush()
+        self.m.store.db.execute("UPDATE hour SET sec=600")
+        self.assertLess(report.collect(self.root, True, self.t)["charts"]["C"]["hour"][-1]["c"], .5)
+
+    def test_unplugged_disk_counter_restarts_from_zero(self):
+        real = self.api.disk_written
+        def gone(v):
+            if v == "D":
+                raise OSError
+            return real(v)
+        self.api.disk_written = gone
+        self.step(minutes=3)
+        self.assertEqual(self.m.offline, {"D"})
+        self.api.disk_written, self.api.disk["D"] = real, 0
+        self.step(d=30 * MB)
+        self.assertEqual((self.m.hour_bytes["D"], self.m.offline), (30 * MB, set()))
+
+    def test_counter_going_backwards_is_not_negative(self):
+        self.step(c=100 * MB)
+        self.api.disk["C"] = 5 * MB
+        self.m.tick()
+        self.step(c=10 * MB)
+        self.assertEqual(self.m.hour_bytes["C"], 110 * MB)
+        self.assertIn(("C", "counter"), self.m.losses)
+
+    def test_clock_set_back_keeps_the_hour(self):
+        self.step(c=10 * MB, minutes=61)                 # 跨到下一個小時
+        self.t -= 3600                                   # 時鐘往回調一小時，回到已經存檔的小時
+        self.step(c=10 * MB, minutes=5)
+        self.m.flush()
+        total = self.m.store.db.execute("SELECT SUM(bytes) FROM hour WHERE vol='C'").fetchone()[0]
+        self.assertEqual(total, 66 * 10 * MB)
+
+    def test_crash_without_saving_is_filled_in(self):
+        self.step(c=10 * MB, minutes=5)
+        self.m.flush()
+        self.step(c=10 * MB, minutes=5)                  # 這 5 分鐘沒存檔就當掉
+        self.m.store.close()
+        self.m = self.make()
+        self.assertEqual(self.m.today_c(self.t), 100 * MB)
+
+    def test_two_partitions_on_one_ssd_after_reboot(self):
+        disks = [dict(vol="C", ssd=True, system=True, drive=0), dict(vol="D", ssd=True, system=False, drive=0)]
+        self.api.volumes = lambda: disks
+        self.m.close()
+        self.m = self.make()
+        self.m.close()
+        self.t += 7200
+        self.api.boot, self.api.disk = self.t - 600, {"C": 5 * MB, "D": 300 * MB}
+        self.api.health["written"] += 1 * GB             # 整顆 SSD 寫了 1 GB，其中 300 MB 是 D 槽
+        self.m = self.make()
+        gap = dict(self.m.store.db.execute("SELECT vol,SUM(bytes) FROM gap GROUP BY vol"))
+        self.assertEqual(gap, {"C": 700 * MB, "D": 300 * MB})
+
+    def test_hour_day_week_agree(self):
+        self.step(c=7 * MB, d=3 * MB, minutes=600)       # 10:00 到 20:00
+        self.m.flush()
+        d = report.collect(self.root, True, self.t)
+        for v, want in (("C", 4200 * MB), ("D", 1800 * MB)):
+            for kind in ("hour", "day", "week"):
+                self.assertEqual(sum(x["m"] + x["g"] for x in d["charts"][v][kind]), want, (v, kind))
+
+    # ---- 健康度 ----
+    def test_no_health_data_says_unknown(self):
+        self.api.smart = lambda v: None
+        self.m.close()
+        self.m = self.make()
+        self.step(c=MB)
+        self.m.flush()
+        d = report.collect(self.root, True, self.t)
+        self.assertIsNone(d["smart"])
+        self.assertIsNone(d["life"])
+        self.assertIn("未知", d["verdict"]["title"])
+
+    def test_health_words_do_not_scare(self):
+        self.api.health.update(used=120, temp=None)      # 磨耗可以超過 100%；溫度可能沒提供
+        self.step()
+        self.m.flush()
+        v = report.collect(self.root, True, self.t)["verdict"]
+        self.assertEqual(v["level"], "watch")
+        self.assertIn("不代表馬上會壞", v["notes"][0])
+
+    # ---- 畫面更新與明細 ----
+    def test_live_numbers_without_writing_the_disk(self):
+        self.m.flush()
+        self.step(c=100 * MB, minutes=2)
+        before = (self.root / "data/monitor.db").read_bytes()
+        d = report.collect(self.root, self.m.peek, self.t)
+        self.assertEqual(d["today"], 200 * MB)
+        self.assertTrue(d["fresh"])
+        self.assertEqual(before, (self.root / "data/monitor.db").read_bytes())
+        self.m.flush()
+        self.assertEqual(report.collect(self.root, self.m.peek, self.t)["today"], 200 * MB)   # 存檔後不會重複算
+
+    def test_program_detail_shows_file_and_time(self):
+        self.api.using, self.api.procs = [7], {(7, 1): ("chrome.exe", 500 * GB, 0)}
+        self.m.procs = {(7, 1): ("chrome.exe", 0, 0)}
+        self.make_file(r"Users\u\Downloads\movie.mp4", 300 * MB)
+        self.step(c=400 * MB)
+        self.m.flush()
+        d = report.collect(self.root, True, self.t)["procs"]["今天"]
+        self.assertEqual((d["rows"][0]["name"], d["rows"][0]["bytes"], d["rows"][0]["over"]), ("chrome.exe", 300 * MB, True))
+        p = report.program("chrome.exe", "今天", self.root, True, self.t)
+        self.assertEqual((p["files"][0]["path"], p["files"][0]["bytes"], p["files"][0]["exact"]), (r"C:\Users\u\Downloads\movie.mp4", 300 * MB, True))
+        self.assertIn("10:0", p["files"][0]["time"])
+
+    def test_reader_is_not_blamed(self):
+        """兩個程式開著同一個檔，只有一個有在輸出。"""
+        self.m.procs = {(1, 1): ("reader.exe", 9, 0), (2, 1): ("writer.exe", 0, 0)}
+        self.api.procs, self.api.using = {(1, 1): ("reader.exe", 9, 0), (2, 1): ("writer.exe", 5 * MB, 0)}, [1, 2]
+        self.assertEqual(self.m.who_uses("x"), "writer.exe")
+
+    def test_memory_stays_flat(self):
+        def day(n):
+            for i in range(40000):
+                self.m.on_files("C", [(ADDED, rf"w\{i % 700}\{n}-{i}.tmp", 4096, n * 10**6 + i, self.t)])
+                if i % 1000 == 0:
+                    self.step(c=5 * MB)
+        self.m.track.max_files = 5000
+        day(1)
+        tracemalloc.start()
+        try:
+            day(2)
+            first = tracemalloc.get_traced_memory()[0]
+            day(3)
+            day(4)
+            grown = tracemalloc.get_traced_memory()[0] - first
+        finally:
+            tracemalloc.stop()
+        self.assertLess(grown, 3 * MB)
+
+
+class WatchTest(unittest.TestCase):
+    """監看執行緒：中斷要自己恢復，把手要關掉。"""
+
+    def test_retries_until_back(self):
+        opened, waits, done = [], [], threading.Event()
+        def fail(*a):
+            opened.append(a)
+            if len(opened) == 3:                         # 第三次成功打開
+                return 4321
+            raise OSError("拔掉了")
+        def sleep(n):
+            waits.append(n)
+            if len(waits) == 3:
+                done.set()
+                raise SystemExit
+        closed, errors, back = [], [], []
+        with mock.patch.object(win, "_open", fail), mock.patch.object(win, "k") as k:
+            k.ReadDirectoryChangesExW.return_value = 0
+            k.CloseHandle.side_effect = closed.append
+            with mock.patch.object(win.ctypes, "get_last_error", return_value=5):
+                win.watch("Q", None, None, lambda v, e: errors.append(v), back.append, sleep)
+                self.assertTrue(done.wait(5))
+        self.assertEqual((len(errors), back, closed), (3, ["Q"], [4321]))
+        self.assertEqual(waits[:2], [5, 15])
+
+    def test_live_memory_roundtrip(self):
+        with mock.patch.object(win, "PREFIX", "Local\\ssdmon-unit-"):
+            a, b = win.Live(), win.Live()
+            self.assertIsNone(b.get())
+            a.put("中文" * 1000)
+            self.assertEqual(b.get(), "中文" * 1000)
+            a.put("x" * win.Live.SIZE)                   # 太大就當作沒有，改看存檔
+            self.assertIsNone(b.get())
+            a.close()
+            b.close()
+
+    def test_no_answer_from_monitor(self):
+        with mock.patch.object(win, "PREFIX", "Local\\ssdmon-unit2-"), mock.patch.object(win.Event, "wait", return_value=False):
+            self.assertIsNone(ctl.peek())
 
 
 class StoreTest(unittest.TestCase):
