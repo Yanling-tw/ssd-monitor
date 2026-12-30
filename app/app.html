@@ -113,12 +113,6 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
     <div class="bar"><div class="seg" id="vol"></div><div class="seg" id="kind"></div></div>
     <div class="lg" id="lg"></div><div id="chart"></div>
     <details><summary>用表格看數字</summary><div class="scroll" id="ctable"></div></details></div>
-  <div class="card glass"><details style="margin:0"><summary>這些數字是怎麼來的</summary><dl>
-    <dt>寫入量</dt><dd>Windows 記錄的「實際送到硬碟」的量，最可靠。檔案只是變大、預留空間，或程式在網路上傳資料，都不算在內。</dd>
-    <dt>SSD 累計寫入</dt><dd>SSD 自己從出廠記到現在的總量，是整顆 SSD 的，不分磁碟代號。SSD 內部整理資料還會再多寫一些，那個量它沒有告訴 Windows，所以這裡也看不到。</dd>
-    <dt>誰寫的</dt><dd>大約值。看哪些檔案變大算出來的，並跟同一段時間硬碟實際寫入量核對，超出的部分不算。直接改舊檔內容、檔案大小沒變的，看不出是誰。</dd>
-    <dt>保固寫入量（TBW）</dt><dd>廠商保固可以寫多少。超過只是保固可能到期，不代表 SSD 會壞。</dd>
-    <dt>關閉期間補算</dt><dd>監測沒開的時候，用前後兩次的累計數字相減得出來，只知道總量，時間是平均分配的。</dd></dl><div id="cross"></div></details></div>
 </section>
 <section id="p-src">
   <div class="card glass"><h2>哪些程式寫最多</h2><p class="sub">數字是大約值。點程式看檔案位置和時間。</p>
@@ -143,6 +137,12 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
   <div class="card glass"><h2>要監測的磁碟</h2><p class="sub">切換後會重新啟動監測，約幾秒鐘。系統槽一定會監測。</p><div id="disks"></div></div>
   <div class="card glass"><h2>清除紀錄</h2><p class="sub">刪掉這個工具記下的寫入量、警報和大檔清單，從現在重新開始。設定不變，也不會動到你的檔案。清除後無法復原。</p><button class="btn soft" id="clear" type="button">清除紀錄…</button></div>
   <div class="card glass"><h2>隱私</h2><p class="sub">紀錄只放在這台電腦，不會傳出去。只看檔名、大小和時間，不看檔案內容。檔案路徑可能包含你的帳號名稱，把畫面截圖給別人之前請先遮掉。</p><p class="sub" id="ver"></p></div>
+  <div class="card glass"><details style="margin:0"><summary>這些數字是怎麼來的</summary><dl>
+    <dt>寫入量</dt><dd>Windows 記錄的「實際送到硬碟」的量，最可靠。檔案只是變大、預留空間，或程式在網路上傳資料，都不算在內。</dd>
+    <dt>SSD 累計寫入</dt><dd>SSD 自己從出廠記到現在的總量，是整顆 SSD 的，不分磁碟代號。SSD 內部整理資料還會再多寫一些，那個量它沒有告訴 Windows，所以這裡也看不到。</dd>
+    <dt>誰寫的</dt><dd>大約值。看哪些檔案變大算出來的，並跟同一段時間硬碟實際寫入量核對，超出的部分不算。直接改舊檔內容、檔案大小沒變的，看不出是誰。</dd>
+    <dt>保固寫入量（TBW）</dt><dd>廠商保固可以寫多少。超過只是保固可能到期，不代表 SSD 會壞。</dd>
+    <dt>關閉期間補算</dt><dd>監測沒開的時候，用前後兩次的累計數字相減得出來，只知道總量，時間是平均分配的。</dd></dl><div id="cross"></div></details></div>
   <div class="card glass"><details style="margin:0"><summary>這個工具自己用了多少</summary><p class="sub" id="ownsub"></p><div class="scroll" id="own"></div></details></div>
   <div class="card glass"><details style="margin:0"><summary>進階：接上 AI 助理（不接也不影響任何功能）</summary><div class="row"><div><b>允許 AI 查詢</b><p>讓你自己接上的 AI 助理讀取寫入量、警報和檔案路徑。只能看，不能刪檔、停程式或改設定。查到的內容會傳給那家 AI 公司，所以預設關閉。</p></div><input type="checkbox" class="switch" id="ai" role="switch" aria-label="允許 AI 查詢"></div></details></div>
 </section>
@@ -341,7 +341,7 @@ function draw(){
  $("ownsub").textContent=`紀錄寫在 ${D.data_disk[0]||"?"} 槽。不含開著這個畫面時的用量。`;
  $("own").replaceChildren(table([["日期"],["寫入","n"],["處理器平均","n"],["記憶體","n"],["執行時間","n"]],D.own.map(o=>[o.day,size(o.written),(o.sec?o.cpu/o.sec*100:0).toFixed(2)+"%",size(o.rss),(o.sec/3600).toFixed(1)+" 小時"])))}
 const go=async(name,body,msg)=>{try{const j=await api(name,body);draw();if(msg)toast(j.ok===false?"沒有成功，請再試一次":msg);return j.ok!==false}catch(e){toast("出錯了："+e.message);if(name!="state")try{await api("state");draw()}catch{}}};
-seg("tabs",[["home","總覽"],["src","誰寫的"],["alert","警報"],["set","設定"]],"tab",()=>{tab();if(S.tab!="set")go("state")});$("kind").setAttribute("role","group");$("kind").setAttribute("aria-label","時間單位");
+seg("tabs",[["home","總覽"],["src","歷史紀錄"],["alert","警報"],["set","設定"]],"tab",()=>{tab();if(S.tab!="set")go("state")});$("kind").setAttribute("role","group");$("kind").setAttribute("aria-label","時間單位");
 seg("kind",Object.entries(KN),"kind",chart);seg("span",["今天","最近 7 天","最近 30 天"].map(x=>[x,x]),"span",src);
 $("power").onclick=()=>{$("power").disabled=true;go(A.live?"stop":"start",{},A.live?"已停止監測":A.autostart?"已開始監測":"已開始監測。想要重開機後也繼續，到「設定」打開「開機自動執行」")};
 $("auto").onchange=e=>go("autostart",{on:e.target.checked},e.target.checked?"開機會自動執行":"已取消開機自動執行");

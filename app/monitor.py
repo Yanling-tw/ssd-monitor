@@ -467,7 +467,7 @@ class Monitor:
                 self.fired["day_of"] = day_of(t)
                 self.alert("day", f"{self.disk_name} 今天已寫入 {size_text(total)}",
                            f"警報線是每天 {c['C槽一天寫入警報_GB']:g} GB。這一小時可能的主要來源：\n{self.top_text()}", t,
-                           "留意，偶爾一天對 SSD 影響很小", "總量是 Windows 實測，來源是推估", "到「誰寫的」看今天的排行。連續很多天都超過，再考慮調整。")
+                           "留意，偶爾一天對 SSD 影響很小", "總量是 Windows 實測，來源是推估", "到「歷史紀錄」看今天的排行。連續很多天都超過，再考慮調整。")
         today = day_of(t)
         self.surged = {d: day for d, day in self.surged.items() if day == today}
         with self.lock:
