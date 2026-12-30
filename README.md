@@ -6,9 +6,15 @@
 
 ![總覽畫面（示範資料）](docs/overview.jpg)
 
+![四種狀態動畫：正常監測、大量寫入、找來源、沒在監測（示範資料）](docs/scenes.jpg)
+
 ![歷史紀錄：點程式看檔案位置和時間（示範資料）](docs/who.jpg)
 
-![警報通知（示範資料）](docs/alert.png)
+<img src="docs/alert.png" width="392" alt="警報通知（示範資料）">
+
+English interface (sample data):
+
+![English interface (sample data)](docs/overview-en.jpg)
 
 ## 特色
 
