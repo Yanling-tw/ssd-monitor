@@ -671,6 +671,17 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual((p["files"][0]["path"], p["files"][0]["bytes"], p["files"][0]["exact"]), (r"C:\Users\u\Downloads\movie.mp4", 300 * MB, True))
         self.assertIn("10:0", p["files"][0]["time"])
 
+    def test_pagefile_is_in_program_list(self):
+        """分頁檔不屬於任何程式，但常常寫最多：程式排行也要看得到，點開要有位置。"""
+        self.api.pages = (self.api.pages + 50000) % 2**32
+        self.step(c=400 * MB)
+        self.m.flush()
+        top = report.collect(self.root, True, self.t)["procs"]["今天"]["rows"][0]
+        self.assertEqual((top["name"], top["bytes"], top["output"]), (mon.PAGEFILE, 50000 * 4096, 0))
+        self.assertIn("記憶體不夠", top["about"])
+        f = report.program(mon.PAGEFILE, "今天", self.root, True, self.t)["files"]
+        self.assertEqual([(x["bytes"], x["why"]) for x in f], [(50000 * 4096, "Windows 自己回報的")])
+
     def test_reader_is_not_blamed(self):
         """兩個程式開著同一個檔，只有一個有在輸出。"""
         self.m.procs = {(1, 1): ("reader.exe", 9, 0), (2, 1): ("writer.exe", 0, 0)}

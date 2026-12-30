@@ -39,9 +39,9 @@ FIELDS = {
     "紀錄保留天數": (90, 7, 365, 1, "天", "紀錄保留", "超過的舊紀錄會自動清掉"),
     "多久存檔一次_分鐘": (30, 10, 60, 5, "分鐘", "存檔間隔", "越長越省硬碟，當機時最多少這段時間的紀錄"),
 }
-AI, DISKS, BACK, LANG, MOTION = "允許AI查詢", "監測磁碟", "背景", "語言", "粒子動畫"
+AI, DISKS, BACK, LANG = "允許AI查詢", "監測磁碟", "背景", "語言"
 BACKS = ("彩色", "透明", "圖片")
-DEFAULTS = {**{k: f[0] for k, f in FIELDS.items()}, AI: False, DISKS: [], BACK: BACKS[0], LANG: lang.CHOICES[0], MOTION: True}  # 監測磁碟：空的代表全部
+DEFAULTS = {**{k: f[0] for k, f in FIELDS.items()}, AI: False, DISKS: [], BACK: BACKS[0], LANG: lang.CHOICES[0]}  # 監測磁碟：空的代表全部
 ENDED = ("deleted", "replaced", "off", "reboot")  # 大檔已經不在的幾種狀態，之後不用再查
 
 
@@ -56,7 +56,6 @@ def clean_config(user):
         except (KeyError, TypeError, ValueError):
             pass
     cfg[AI] = user.get(AI) is True
-    cfg[MOTION] = user.get(MOTION) is not False
     cfg[BACK] = user[BACK] if user.get(BACK) in BACKS else BACKS[0]
     cfg[LANG] = user[LANG] if user.get(LANG) in lang.CHOICES else lang.CHOICES[0]
     if isinstance(user.get(DISKS), list):

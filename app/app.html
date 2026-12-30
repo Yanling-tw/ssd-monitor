@@ -73,15 +73,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:24px;height:24px;m
 #verdict:not([hidden]){display:grid;grid-template-columns:auto 1fr auto;gap:4px 16px;align-items:start}#verdict .face{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--on);grid-row:1/3}#verdict .face svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #verdict[data-level=watch] .face{background:#b26a00}#verdict[data-level=act] .face{background:#c92c2d}#verdict[data-level=none] .face{background:#667085}
 #verdict h2{font-size:22px;line-height:1.35}#verdict p{margin:2px 0 0}#verdict .do{margin-top:8px}#verdict .do b{font-weight:600;margin-right:8px}
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.duo .card{margin:0}.duo.one{grid-template-columns:1fr}@media(max-width:860px){.duo{grid-template-columns:1fr}}
-/* 狀態畫面：不管深淺色都是夜空，字才看得清楚 */
-#scene:not([hidden]){--c:96,156,255;position:relative;display:flex;flex-direction:column;min-height:430px;border-radius:22px;background:#05060a;color:#fff;overflow:hidden;box-shadow:var(--shade)}#scene::before{content:"";position:absolute;inset:20% -20% -8%;background:radial-gradient(closest-side,rgba(var(--c),.13),rgba(var(--c),.04) 55%,transparent);transition:background 1s}#scene>*{position:relative}
-#scene[data-state="1"]{--c:255,138,62}#scene[data-state="2"]{--c:52,200,232}#scene[data-state="3"]{--c:150,150,170}
-.top,#sline,#scene .hint{z-index:1;pointer-events:none}.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 21px 0}.top h2{font-size:22px}.top span{font-size:12.5px;color:#d6d9e0;border:1px solid #30343f;border-radius:99px;padding:2px 11px;background:#0e1016;white-space:nowrap}
-#stage{flex:1;margin:-34px 0 -20px;position:relative;min-height:300px;border:0;padding:0;background:none;color:#fff;font:inherit;cursor:pointer;overflow:hidden}#stage canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
-#stage span{position:absolute;left:0;top:0;font-size:12.5px;white-space:nowrap;opacity:0;pointer-events:none;text-shadow:0 0 6px #05060a,0 0 3px #05060a}#stage i{font-style:normal}#stage em{font-style:normal;color:#ffd98a;margin-left:6px}
-#sline{margin:0;padding:0 21px;text-align:center;font-size:14.5px;color:#e3e6ee}#scene .hint{margin:2px 0 15px;text-align:center;font-size:12.5px;color:#9298a6}
-.rank{list-style:none;margin:8px 0 0;padding:0}.rank li{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:7px 0;font-size:14.5px}.rank .meter{grid-column:1/3;margin:0;height:6px}.rank span{overflow-wrap:anywhere}.rank .sub{grid-column:1/3;margin:0}
+.who+.about+.meter{height:6px;margin:6px 0 2px 1em}
 .about{margin:0 0 0 1em}.link{border:0;background:none;padding:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
 .chip{display:inline-block;border-radius:8px;padding:0 8px;font-size:12.5px;background:var(--glass2);white-space:nowrap}
 .parts{display:flex;gap:2px;height:14px;border-radius:5px;overflow:hidden;margin:12px 0 8px}.parts i{display:block;min-width:3px}
@@ -114,13 +106,11 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
 <section id="p-home">
   <div class="card glass" id="verdict" aria-label="目前狀況" hidden></div>
   <div class="tiles" id="tiles"></div>
-  <div class="duo one" id="duo"><div id="scene" hidden><div class="top"><h2 id="stitle"></h2><span id="sdisk"></span></div>
-      <button type="button" id="stage" aria-label="狀態動畫，點一下看今天寫入多少"></button><p id="sline" role="status"></p><p class="hint">滑鼠靠近會散開，點一下看數字</p></div>
-    <div class="card glass"><h2>今天寫最多的</h2><p class="sub" id="ranksub"></p><ul class="rank" id="rank"></ul><details><summary id="full"></summary><div id="loss"></div></details></div></div>
   <div class="card glass"><h2 id="ct"></h2><p class="sub" id="cs"></p>
     <div class="bar"><div class="seg" id="vol"></div><div class="seg" id="kind"></div></div>
     <div class="lg" id="lg"></div><div id="chart"></div>
-    <details><summary>用表格看數字</summary><div class="scroll" id="ctable"></div></details></div>
+    <details><summary>用表格看數字</summary><div class="scroll" id="ctable"></div></details>
+    <details><summary id="full"></summary><div id="loss"></div></details></div>
 </section>
 <section id="p-src">
   <div class="card glass"><h2>寫的是什麼</h2><p class="sub" id="ss"></p>
@@ -140,7 +130,6 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
   <div class="card glass"><div class="row"><div><b>開機自動執行</b><p>登入 Windows 後在背景開始監測，不會跳出畫面</p></div><input type="checkbox" class="switch" id="auto" role="switch" aria-label="開機自動執行"></div></div>
   <div class="card glass"><h2>警報與紀錄</h2><p class="sub">調好後按「儲存」，馬上生效。不確定就用預設值。</p><div id="fields"></div>
     <div class="bar"><button class="btn" id="save" type="button">儲存</button><button class="btn soft" id="reset" type="button">恢復預設值</button><button class="btn soft" id="notice" type="button">看看通知</button></div></div>
-  <div class="card glass"><div class="row"><div><b>粒子動畫</b><p>首頁的銀河、黑洞等狀態畫面。關掉就改用文字顯示，更省電</p></div><input type="checkbox" class="switch" id="motion" role="switch" aria-label="粒子動畫"></div></div>
   <div class="card glass"><h2>背景</h2><p class="sub">自己的圖片只存在這台電腦。</p><div class="thumbs" id="backs"></div>
     <div class="bar" style="margin-bottom:0"><button class="btn soft" id="pick" type="button">選圖片…</button><input type="file" id="file" accept="image/*" hidden></div></div>
   <div class="card glass"><h2>要監測的磁碟</h2><p class="sub">切換後會重新啟動監測，約幾秒鐘。系統槽一定會監測。</p><div id="disks"></div></div>
@@ -160,7 +149,6 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
 <div id="frame"><i data-do="top"></i><i data-do="bottom"></i><i data-do="left"></i><i data-do="right"></i><i data-do="topleft"></i><i data-do="topright"></i><i data-do="bottomleft"></i><i data-do="bottomright"></i></div>
 <div id="tip" class="glass" role="status"></div><div id="toast" class="glass" role="status"></div>
 <script>
-/*COSMOS*/
 const TOKEN=location.search.slice(1);
 // 在自己的視窗裡時，標題列、邊框和右上角三個按鈕都由這個網頁畫，再請視窗做事
 const host=window.chrome&&chrome.webview;
@@ -229,24 +217,9 @@ function nice(m){const p=10**Math.floor(Math.log10(m));for(const k of[1,2,2.5,5,
 const FACE={ok:"M5 12.5l4.5 4.5L19 7.5",watch:"M12 6v7M12 17.5v.1",act:"M12 6v7M12 17.5v.1",none:"M9 9a3 3 0 1 1 4.2 2.8c-.9.5-1.2 1-1.2 2M12 17.5v.1"};
 const pct=x=>x>=.995?"100%":Math.floor(x*100)+"%";
 function verdict(){
- const v=D.verdict,b=$("verdict");b.hidden=v.level=="ok"||Cosmos.on&&v.level=="none"&&v.notes.length<(D.smart?2:3);if(b.hidden)return; // 一切正常、或狀態畫面已經說「沒在監測」就不佔位子；其他問題一定用文字寫清楚
+ const v=D.verdict,b=$("verdict");b.hidden=v.level=="ok";if(b.hidden)return; // 一切正常就不佔位子
  const i=sv("svg",{viewBox:"0 0 24 24","aria-hidden":"true"});i.append(sv("path",{d:FACE[v.level]}));b.dataset.level=v.level;
  b.replaceChildren(el("div",{class:"face"},i),el("div",{},el("h2",{},v.title),...v.notes.map(n=>el("p",{},n)),el("p",{class:"do"},el("b",{},"你要做的："),v.do.join(" "))))}
-// 狀態畫面。開不起來、跑不動或在設定關掉時整塊收起來，改用文字
-let lost=0,looking=0;
-const SCENE=["正常監測","大量寫入","找來源","沒在監測"];
-function scene(){
- const box=$("scene"),off=!A.motion||lost>3;if(off)Cosmos.stop();
- else if(!Cosmos.on){Cosmos.stop();box.hidden=false;Cosmos.start($("stage"),again=>{lost+=again?1:9;setTimeout(()=>{if(!Cosmos.on){Cosmos.stop();box.hidden=true;$("duo").classList.add("one");if(D)verdict()}})})}
- const show=!off&&Cosmos.on;box.hidden=!show;$("duo").classList.toggle("one",!show);if(!show)return;
- const h=D.charts[SYS].hour.slice(-2).map(r=>r.m+r.g),now=h.pop()||0,recent=now+(h[0]||0)*(1-new Date().getMinutes()/60),line=D.limits.hour*1e9; // 最近一小時：這個整點到現在，加上前一小時剩下的部分
- const top=D.groups[SYS+"|今天"],s=!A.live?Cosmos.SAND:looking>Date.now()&&top.length?Cosmos.WAVE:recent>=line/2?Cosmos.BLACK:Cosmos.GALAXY;
- box.dataset.state=s;$("stage").dataset.disk=`${SYS} 槽`;$("stitle").textContent=SCENE[s];$("sdisk").textContent=`${SYS} 槽${MAIN=="SSD"?" SSD":""}`;
- $("sline").textContent=[`今天寫入 ${size(D.today)}，最近一小時約 ${size(recent)}`,`最近一小時約寫入 ${size(recent)}，警報線 ${D.limits.hour} GB`,"越靠近中心、球越大，今天寫得越多",`按右上角「開始監測」。目前顯示 ${D.saved} 以前的資料。`][s];
- if(s==Cosmos.WAVE)Cosmos.sources($("stage"),top.map(r=>({name:tr(r.name).replace(/\s*[（(].*$/,""),bytes:r.bytes,size:size(r.bytes)})));
- Cosmos.set(s,s==Cosmos.BLACK?.6+recent/line*1.2:1,tr(size(D.today)))}
-$("stage").onclick=()=>Cosmos.numbers();
-function look(){if(!D||!Cosmos.on||!A.live)return;looking=Date.now()+10000;scene();setTimeout(()=>{if(D&&Date.now()>=looking)scene()},10050)}
 function tiles(){
  const out=[],tile=(l,v,s,m)=>{const c=el("div",{class:"card glass tile"},el("span",{},l),el("b",{},v));if(m!=null){const i=el("i");i.style.width=Math.min(100,m)+"%";c.append(el("div",{class:"meter"},i))}c.append(el("span",{},s));out.push(c)};
  tile(`今天寫入（${SYS} 槽）`,size(D.today),(D.first_day?`從 ${D.since} 開始算。`:D.usual?`平常一天約 ${size(D.usual)}。`:"")+`警報線 ${D.limits.day} GB`,D.today/1e9/D.limits.day*100);
@@ -257,9 +230,7 @@ function tiles(){
   tile("到達保固寫入量",f&&f.ready?f.text:D.tbw?"還算不出來":"未設定",f&&f.ready?`粗估。最近 ${f.span.toFixed(0)} 天平均每天 ${size(f.rate)}。到了不等於會壞`:D.tbw?`滿 7 天才估得準，目前 ${f?f.span.toFixed(0):0} 天`:"填了保固值才能估算")}
  else tile("SSD 健康","未知","這顆硬碟沒有提供健康資料");
  $("tiles").replaceChildren(...out)}
-function rank(){
- $("ranksub").textContent=`${SYS} 槽，大約值。正在下載或安裝時偏高很正常`;const top=D.groups[SYS+"|今天"].slice(0,4),max=top.length?top[0].bytes:1;
- $("rank").replaceChildren(...(top.length?top.map(r=>{const i=el("i");i.style.width=r.bytes/max*100+"%";return el("li",{},el("span",{},r.name),el("b",{},size(r.bytes)),el("div",{class:"meter"},i),el("p",{class:"sub"},r.about))}):[el("li",{},"今天還沒有資料。")]));
+function whole(){
  const c=D.cover,l=D.losses;
  $("full").textContent=c==null?"還沒有資料。":c>=.95?`今天到目前為止有 ${pct(c)} 的時間都有紀錄。`:`今天只有 ${pct(c)} 的時間有紀錄，實際寫入可能更多。`;
  const rows=l.slice(0,3).map(x=>el("div",{class:"al"},el("b",{},`${x.vol} 槽：${x.why}`),el("div",{class:"path"},`${x.time}，約 ${x.minutes} 分鐘。`+({counter:"這段的寫入量不完整。",sleep:"睡眠時通常不會寫入，不影響判斷。"}[x.kind]||"總寫入量照常記錄，但這段不知道是誰寫的。"))));
@@ -293,16 +264,16 @@ function src(){
  $("ss").textContent=`${S.span}監測期間，${VN[S.svol]}實際寫入 ${size(tot)}。`;
  $("parts").replaceChildren(...bits.filter(b=>b[1]>0).map(b=>{const i=el("i",{class:b[2]?"":"hatch"});i.style.flex=b[1]/tot;if(b[2])i.style.background=b[2];return i}));$("parts").setAttribute("aria-label",bits.map(b=>`${b[0]} ${size(b[1])}`).join("，"));
  $("plg").replaceChildren(...bits.map(b=>{const i=el("i",{class:b[2]?"":"hatch"});if(b[2])i.style.background=b[2];return el("span",{},i,`${b[0]} ${b[1]>0?size(b[1]):"0"}`)}));
- $("ps").textContent=`${S.span}，所有磁碟。數字是大約值，點程式看檔案位置和時間。`;
+ $("ps").textContent=`${S.span}，所有磁碟。數字是大約值，正在下載或安裝時偏高很正常。點程式看檔案位置和時間。`;
  $("pnote").textContent="下面每一項都是大約值。找不到來源的，多半是程式直接改舊檔的內容，或系統自己的紀錄。點一列看位置。";
  $("src").replaceChildren(table([["來源"],["約寫入","n"]],rows.map(r=>[who(r.name,r.about,b=>place(b,r)),[size(r.bytes),r.bytes]]),"src",t=>{const b=[...t.querySelectorAll(".who")].find(x=>x.dataset.name==S.place),r=rows.find(r=>r.name==S.place);if(b&&r)place(b,r)}));
- const P=D.procs[S.span],by=P.rows.filter(p=>p.bytes>0);
- $("progs").replaceChildren(table([["程式"],["約寫入","n"]],by.map(p=>[who(p.name,p.about,b=>open(b,p.name)),[size(p.bytes),p.bytes]]),"progs",t=>{const b=[...t.querySelectorAll(".who")].find(x=>x.dataset.name==S.open);if(b)open(b,S.open,true)}));
+ const P=D.procs[S.span],by=P.rows.filter(p=>p.bytes>0),most=by.length?by[0].bytes:1;
+ $("progs").replaceChildren(table([["程式"],["約寫入","n"]],by.map(p=>[who(p.name,p.about,b=>open(b,p.name),p.bytes/most),[size(p.bytes),p.bytes]]),"progs",t=>{const b=[...t.querySelectorAll(".who")].find(x=>x.dataset.name==S.open);if(b)open(b,S.open,true)}));
  const over=P.rows.filter(p=>p.over);
  $("outnote").replaceChildren(el("div",{},`同一段時間，全部硬碟實際只寫入 ${size(P.disk)}。`),el("div",{},"下面是 Windows 記錄每個程式「送出去」的所有資料，包含網路、程式之間互傳，不能當成寫進硬碟的量。"),...(over.length?[el("div",{},`例如 ${over[0].name} 送出 ${size(over[0].output)}，比全部硬碟的寫入量還多，可見絕大部分沒有寫進硬碟。`)]:[]));
  $("procs").replaceChildren(table([["程式"],["總輸出（含網路等）","n"]],P.rows.filter(p=>p.output).map(p=>[p.name,[size(p.output),p.output]]).sort((a,b)=>b[1][1]-a[1][1]),"procs"))}
 // 名稱（可以點開）加一句白話說明
-const who=(name,about,act)=>{const b=el("button",{type:"button",class:"who","aria-expanded":"false","data-name":name},name);b.onclick=()=>act(b);return[el("div",{},b,el("p",{class:"sub about"},about)),name]};
+const who=(name,about,act,part)=>{const b=el("button",{type:"button",class:"who","aria-expanded":"false","data-name":name},name);b.onclick=()=>act(b);return[el("div",{},b,el("p",{class:"sub about"},about),...(part==null?[]:[el("div",{class:"meter"},el("i",{style:`width:${part*100}%`}))])),name]};
 // 在這一列下面展開；已經開著就收起來，回傳 null
 function unfold(b,key){
  const row=b.closest("tr"),next=row.nextElementSibling;
@@ -329,7 +300,7 @@ async function open(b,name,again){
   if(p.busiest&&p.output>p.disk)parts.push(el("div",{class:"note"},`這個程式總輸出 ${size(p.output)}，但全部硬碟只寫了 ${size(p.disk)}，所以絕大部分不是寫進硬碟。輸出最多的 ${p.busiest.time}，它送出 ${size(p.busiest.output)}，當時硬碟只寫了 ${size(p.busiest.disk)}。`));
   const list=(fs,key)=>table([["檔案或資料夾"],["約寫入","n"],["時間"],["怎麼知道的"]],fs.map(f=>[[el("div",{class:"path"},f.exact?"":el("span",{class:"chip"},"整個資料夾"),f.exact?"":" ",f.path,...(f.top?[el("div",{},"例如 "+f.top)]:[])),f.path],[size(f.bytes),f.bytes],[f.time,f.ts],f.why]),key);
   parts.push(list(p.files.slice(0,8),"files"));if(p.files.length>8)parts.push(el("details",{},el("summary",{},`其他 ${p.files.length-8} 筆`),list(p.files.slice(8),"files2")));
-  parts.push(el("p",{class:"sub"},"只列出較大的檔案。「當時開著」不能證明一定是它寫的。"));td.replaceChildren(...parts)};
+  if(p.files.some(f=>f.why=="當時開著這個檔"))parts.push(el("p",{class:"sub"},"只列出較大的檔案。「當時開著」不能證明一定是它寫的。"));td.replaceChildren(...parts)};
  if(DETAIL[key])fill(DETAIL[key]);else td.append(el("p",{class:"sub"},"讀取中"));
  if(DETAIL[key]&&again&&DETAIL[key].at==D.now)return;
  try{const p=await api("program",{name,span:S.span});p.at=D.now;DETAIL[key]=p;if(row.isConnected)fill(p)}catch(e){if(row.isConnected)td.replaceChildren(el("p",{class:"sub"},"讀不到："+e.message))}}
@@ -358,10 +329,10 @@ function draw(){
  back();
  const e=D&&D.live&&D.down.length,ok=A.live&&!e;stamp=Date.now();
  $("dot").className="dot"+(ok?" ok":"");$("live").textContent=!A.live?"監測沒有在執行":(e?"有一部分看不到":"監測中")+(D&&!D.fresh?`，只有 ${D.saved} 的資料`:`，${A.clock} 更新`);$("ver").textContent=`硬碟監測 ${A.version}`;
- $("power").textContent=A.live?"停止監測":"開始監測";$("power").className="btn"+(A.live?" soft":"");$("power").disabled=false;$("auto").checked=A.autostart;$("ai").checked=A.ai;$("motion").checked=A.motion;diskRows();
- if(!D)$("verdict").hidden=true;$("duo").style.display=D?"":"none";for(const c of document.querySelectorAll("#p-home>.card:not(#verdict),#p-src>.card,#p-alert>.card"))c.style.display=D?"":"none";
+ $("power").textContent=A.live?"停止監測":"開始監測";$("power").className="btn"+(A.live?" soft":"");$("power").disabled=false;$("auto").checked=A.autostart;$("ai").checked=A.ai;diskRows();
+ if(!D)$("verdict").hidden=true;for(const c of document.querySelectorAll("#p-home>.card:not(#verdict),#p-src>.card,#p-alert>.card"))c.style.display=D?"":"none";
  if(!D){$("tiles").replaceChildren(el("div",{class:"card glass"},A.live?"另一個資料夾的硬碟監測正在執行。同時只能有一份在監測，請用那一份，或先停止它。":"第一次使用：按右上角「開始監測」就好，不用設定。它會在背景記錄硬碟寫了多少、可能是誰寫的，有異常才通知你。"));return}
- disks();scene();verdict();tiles();rank();if(S.tab=="home")chart();src();
+ disks();verdict();tiles();whole();if(S.tab=="home")chart();src();
  $("alerts").replaceChildren(...(D.alerts.length?D.alerts.map(a=>el("div",{class:"al"},el("time",{},a.t),el("b",{},a.title),el("pre",{},a.body))):[el("p",{class:"sub"},"沒有警報。")]));
  $("big").replaceChildren(table([["檔案"],["大小","n"],["建立時間","n"],["現在的狀況"],["可能是哪個程式"]],D.big.map(b=>[el("span",{class:"path"},b.path),[size(b.size),b.size],b.created,stateCell(b),b.prog||"查不到"]),"big"));
  $("ownsub").textContent=`紀錄寫在 ${D.data_disk[0]||"?"} 槽。不含開著這個畫面時的用量。`;
@@ -371,7 +342,6 @@ seg("tabs",[["home","總覽"],["src","歷史紀錄"],["alert","警報"],["set","
 seg("kind",Object.entries(KN),"kind",chart);seg("span",["今天","最近 7 天","最近 30 天"].map(x=>[x,x]),"span",src);
 $("power").onclick=()=>{$("power").disabled=true;go(A.live?"stop":"start",{},A.live?"已停止監測":A.autostart?"已開始監測":"已開始監測。想要重開機後也繼續，到「設定」打開「開機自動執行」")};
 $("auto").onchange=e=>go("autostart",{on:e.target.checked},e.target.checked?"開機會自動執行":"已取消開機自動執行");
-$("motion").onchange=e=>{lost=0;go("motion",{on:e.target.checked},e.target.checked?"動畫已打開":"動畫已關閉")};
 $("ai").onchange=e=>go("ai",{on:e.target.checked},e.target.checked?"AI 可以查詢了":"AI 不能查詢了");
 $("save").onclick=async()=>{if(await go("config",Object.fromEntries([...$("fields").querySelectorAll("input")].map(i=>[i.dataset.key,+i.value])),"已儲存，馬上生效"))fields()};
 $("pick").onclick=()=>$("file").click();
@@ -386,7 +356,7 @@ addEventListener("resize",()=>{if(D&&S.tab=="home")chart()});
 // 看得到畫面時每分鐘更新一次；縮小或被關掉就不更新。數字走記憶體，不會多寫硬碟
 let stamp=0,busy=false;
 async function refresh(){if(busy)return;busy=true;$("again").classList.add("busy");try{await api("state");draw()}catch(e){$("dot").className="dot";$("live").textContent=`更新失敗，畫面是 ${A?A.clock:"之前"} 的資料`}busy=false;$("again").classList.remove("busy")}
-$("again").onclick=()=>{look();refresh()};
+$("again").onclick=()=>refresh();
 const due=()=>{if(!document.hidden&&S.tab!="set"&&Date.now()-stamp>=60000)refresh()};
 setInterval(due,5000);document.addEventListener("visibilitychange",due);addEventListener("focus",due);
 tab();go("state").then(()=>{if(A){S.lang=A.lang;seg("lang",[["自動","自動"],["中文","中文"],["English","English"]],"lang",()=>api("lang",{to:S.lang}).then(()=>location.reload(),e=>toast("出錯了："+e.message)));fields()}});

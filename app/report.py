@@ -106,6 +106,8 @@ def groups(rows, exts, limit=20):
 
 def belongs(exe, name, prog):
     """這筆紀錄跟某個程式有沒有關係：當時正開著檔案，或檔案在它自己的資料夾。"""
+    if exe == PAGEFILE:                          # 不屬於任何程式，由 Windows 直接回報
+        return "Windows 自己回報的" if name == PAGEFILE else ""
     if exe in (prog or "").split("、"):
         return "當時開著這個檔"
     return "在它自己的資料夾" if name and KNOWN.get(exe.lower()) == name else ""
@@ -116,13 +118,14 @@ def programs(st, rows, t0, total):
     guess = defaultdict(int)
     names = {n for (n,) in st.db.execute("SELECT DISTINCT name FROM proc WHERE ts>=?", (t0,))}
     names.update(p for r in rows for p in (r[8] or "").split("、") if p)
+    names.update(r[2] for r in rows if r[2] == PAGEFILE)
     for r in rows:
         for exe in {p for p in (r[8] or "").split("、") if p} or {e for e in names if belongs(e, r[2], "")}:
             guess[exe] += r[10]
     output = dict(st.db.execute("SELECT name,SUM(bytes) FROM proc WHERE ts>=? GROUP BY name", (t0,)))
     top = sorted(names, key=lambda n: (-guess[n], -output.get(n, 0)))[:12]
     top += [n for n in sorted(output, key=lambda n: -output[n])[:6] if n not in top]
-    return [dict(name=n, about=about.program(n), bytes=guess[n], output=output.get(n, 0), over=output.get(n, 0) > total) for n in top if guess[n] or output.get(n)]
+    return [dict(name=n, about=about.source(n) if n == PAGEFILE else about.program(n), bytes=guess[n], output=output.get(n, 0), over=output.get(n, 0) > total) for n in top if guess[n] or output.get(n)]
 
 
 def when(t0, t1):
@@ -279,7 +282,7 @@ def verdict(d, cfg):
             add("watch", f"SSD 溫度 {s['temp']}°C，偏高。", "檢查機殼散熱和灰塵。")
     if d["today"] > cfg["C槽一天寫入警報_GB"] * GB:
         add("watch", f"今天寫入 {size_text(d['today'])}，超過你設的 {cfg['C槽一天寫入警報_GB']:g} GB。",
-            "看看下面的排行。正在下載、安裝或編譯就不用理會。")
+            "到「歷史紀錄」看是誰寫的。正在下載、安裝或編譯就不用理會。")
     if d["down"]:
         add("watch", "、".join(d["down"]) + " 槽目前查不出是誰寫的，總寫入量照常記錄。", "程式會自己重試。過了很久還沒好，請重新開機。")
     if d["offline"]:

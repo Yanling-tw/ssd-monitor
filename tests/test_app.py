@@ -66,23 +66,6 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.ask("/api/program", None, b"{}")[0], 404)
         self.assertEqual(app.VERSION, (Path(app.HERE).parent / "VERSION").read_text("utf-8").strip())
 
-    def test_animation_can_be_turned_off(self):
-        import monitor
-        for given, want in (({}, True), ({app.MOTION: False}, False), ({app.MOTION: "壞掉"}, True)):
-            self.assertIs(monitor.clean_config(given)[app.MOTION], want)
-        with mock.patch.object(app, "save_config") as save:
-            app.set_motion({"on": False})
-            app.set_motion({"on": True})
-        self.assertEqual([c[0][0] for c in save.call_args_list], [{app.MOTION: False}, {app.MOTION: True}])
-
-    def test_animation_is_inside_the_page(self):
-        page, code = app.page().decode("utf-8"), (app.HERE / "cosmos.js").read_text("utf-8")
-        self.assertIn(code, page)
-        self.assertNotIn("/*COSMOS*/", page)
-        for wrong in ("http:", "https:", "fetch(", "localStorage", "</script"):    # 動畫不連網、不寫硬碟
-            self.assertNotIn(wrong, code)
-        self.assertIn("cosmos.js", (app.HERE.parent / "pack" / "硬碟監測.spec").read_text("utf-8"))
-
     def test_page_refreshes_by_itself(self):
         page = (app.HERE / "app.html").read_text("utf-8")
         for need in ("setInterval(due", "document.hidden", 'id="again"', "立即更新"):
