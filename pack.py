@@ -1,7 +1,8 @@
 """打包成 exe。改完程式後執行：python pack.py
 
 第一次要先準備打包工具（從 PyPI 下載約 3 MB，只裝在 build 資料夾）：python pack.py --setup
-成品：dist\\硬碟監測\\硬碟監測.exe（自己用），以及可以傳給別人的 dist\\硬碟監測-版本.exe（單一檔案）和 .zip。
+成品：dist\\硬碟監測\\硬碟監測.exe（自己用），以及可以傳給別人的 dist\\硬碟監測-版本.exe（單一檔案）和 .zip；
+ssd-monitor-版本 開頭的兩個內容相同，只是檔名用英文，放網路上比較不會出問題。
 單一檔案用 Windows 內建的 C# 編譯器製作，不用另外下載。
 重新打包只換掉程式，不動 dist\\硬碟監測 裡的設定和紀錄。
 只想做成品、不換掉正在用的那份：python pack.py --no-install
@@ -92,6 +93,8 @@ def main():
         for f in sorted(FRESH.rglob("*")):
             if f.is_file():
                 z.write(f, Path(NAME) / f.relative_to(FRESH))
+    for f in (one, out):                      # 內容相同、檔名是英文的，放網路上給人下載用
+        shutil.copyfile(f, f.with_name(f"ssd-monitor-{version}{f.suffix}"))
     size = sum(f.stat().st_size for f in FRESH.rglob("*") if f.is_file())
     print(f"完成：{DIST}（{size / 1e6:.0f} MB）\n單一檔案：{one}（{one.stat().st_size / 1e6:.0f} MB）\n壓縮檔：{out}（{out.stat().st_size / 1e6:.0f} MB）")
     for f in (one, out):

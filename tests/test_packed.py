@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import unittest
 import urllib.request
@@ -42,7 +43,7 @@ class Packed(unittest.TestCase):
         wipe()
         with zipfile.ZipFile(max((HERE.parent / "dist").glob("*.zip"), key=lambda p: p.stat().st_mtime)) as z:
             names = z.namelist()
-            assert not [n for n in names if "/data/" in n or n.endswith((".db", ".log", ".json"))], "壓縮檔裡有個人紀錄"
+            assert not [n for n in names if "/data/" in n or n.endswith((".db", ".log", ".json")) and not n.endswith("/_internal/en.json")], "壓縮檔裡有個人紀錄"
             z.extractall(DIR)
 
     @classmethod
@@ -173,6 +174,32 @@ class Single(unittest.TestCase):
                 break
         self.assertTrue(free, "關掉畫面後程式沒有結束")          # 載入到一半就關，曾經會誤開瀏覽器
         return state
+
+    def test_waits_for_antivirus(self):
+        """防毒會占住剛解開的檔案一兩秒：要等它，不能直接說失敗。"""
+        held, stop = [], threading.Event()
+        k = ctypes.WinDLL("kernel32")
+        k.CreateFileW.restype = ctypes.c_void_p
+        names = [EXE.parent / "_new" / "ssd-monitor-mcp.exe", EXE.parent / "_new" / "_internal" / "en.json"]
+
+        def hold(path):
+            while not stop.is_set():
+                h = k.CreateFileW(str(path), 0x80000000, 0, None, 3, 0, None)       # 不和別人共用
+                if h not in (None, ctypes.c_void_p(-1).value):
+                    held.append(path.name)
+                    time.sleep(2)
+                    return k.CloseHandle(ctypes.c_void_p(h))
+        jobs = [threading.Thread(target=hold, args=(n,)) for n in names]
+        for j in jobs:
+            j.start()
+        try:
+            self.assertFalse(self.open()["live"])
+        finally:
+            stop.set()
+            for j in jobs:
+                j.join()
+        self.assertTrue(held, "沒有真的占住檔案，這次不算數")
+        self.assertFalse((EXE.parent / "_new").exists())
 
     def test_first_run_reopen_and_update(self):
         s = self.open()
