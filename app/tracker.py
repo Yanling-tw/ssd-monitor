@@ -17,12 +17,21 @@ APPS = [(re.compile(p, re.I), n) for p, n in (
     (r"\\\.claude\\|\\appdata\\(local|roaming)\\(programs\\)?(anthropic)?claude(-data|-3p)?\\|\\(packages|windowsapps)\\claude_", "Claude"),
     (r"\\\.codex\\|\\appdata\\(local|roaming)\\(programs\\|openai\\)?codex\\|\\(packages|windowsapps)\\openai\.codex_", "Codex"),
     (r"\\([\w]+-)?target[^\\]*\\(.*\\)?(debug|release)\\", "編譯產生的檔案"), (r"\\steam\\", "Steam"),
+    (r"\\mozilla\\firefox\\", "Firefox"), (r"\\bravesoftware\\", "Brave"), (r"\\appdata\\(local|roaming)\\discord\\", "Discord"),
+    (r"\\appdata\\local\\line\\", "LINE"), (r"\\appdata\\(local|roaming)\\spotify\\|\\spotifyab\.", "Spotify"),
+    (r"\\telegram desktop\\", "Telegram"), (r"\\microsoft\\onedrive\\|^.:\\users\\[^\\]+\\onedrive[^\\]*\\", "OneDrive"),
+    (r"\\appdata\\(local|roaming)\\dropbox\\|^.:\\users\\[^\\]+\\dropbox\\", "Dropbox"),
+    (r"\\appdata\\roaming\\code\\|\\users\\[^\\]+\\\.vscode\\|\\microsoft vs code\\", "VS Code"),
+    (r"\\epic games\\|\\epicgameslauncher\\", "Epic Games"), (r"\\appdata\\local\\(docker|wsl)\\|\\canonicalgrouplimited", "Docker／WSL"),
+    (r"\\npm-cache\\|\\pip\\cache\\|\\node_modules\\|\\\.cargo\\|\\\.nuget\\", "開發套件"), (r"^.:\\users\\[^\\]+\\downloads\\", "下載資料夾"),
+    (r"\\microsoft\\windows defender\\", "Windows 防毒（Defender）"), (r"\\microsoft\\search\\data\\", "Windows 搜尋索引"),
     (r"\\kaspersky lab\\", "卡巴斯基"), (r"\\google\\drivefs\\", "Google 雲端硬碟"),
     (r"^.:\\windows\\softwaredistribution\\|\\usoprivate\\", "Windows 更新"),
     (r"^.:\\system volume information\\", "Windows 還原點"), (r"\\appdata\\roaming\\microsoft\\windows\\", "Windows 個人設定（含桌布）"),
-    (r"\\appdata\\local\\temp\\", "暫存區"), (r"^.:\\windows\\", "Windows 系統"))]
+    (r"\\appdata\\local\\temp\\|^.:\\windows\\temp\\", "暫存區"), (r"^.:\\windows\\", "Windows 系統"))]
 # 這幾個檔由 Windows 直接管理：變大只是預留空間，不是寫入。分頁檔真正寫了多少，另外由系統計數器得知
 RESERVED = re.compile(r"^(pagefile|swapfile|hiberfil)\.sys$", re.I)
+PAGEFILE = "Windows 分頁檔（記憶體不夠用時寫入）"
 KEEP_FILES = 5                       # 每個來源記住寫最多的幾個檔案
 PATIENCE = 3                         # 檔案變大後，最多等硬碟計數器幾分鐘
 CARRY = 10                           # 反過來：硬碟先寫、幾分鐘內才收到檔案通知，也算對得上
@@ -64,7 +73,15 @@ def classify(folder):
         at = 5 if low[3:4] == ["appdata"] else 3
     elif low[1:2] in (["programdata"], ["program files"], ["program files (x86)"]):
         at = 2
-    return parts[min(at, len(parts) - 1)], m and m[1].lower(), short
+    at = min(at, len(parts) - 1)
+    more = at + 1 < len(parts)
+    if low[at] in ("windowsapps", "packages") and more:      # 市集程式：OpenAI.Codex_26.1_x64__abc → Codex
+        name = parts[at + 1].partition("_")[0].rpartition(".")[2] or parts[at + 1]
+    elif low[at] == "microsoft" and more:                    # 只寫 Microsoft 看不出是什麼
+        name = "Microsoft " + parts[at + 1]
+    else:
+        name = parts[at + 1] if low[at] == "programs" and more else parts[at]
+    return name, m and m[1].lower(), short
 
 
 class _File:

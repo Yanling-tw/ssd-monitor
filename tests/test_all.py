@@ -514,6 +514,24 @@ class MonitorTest(unittest.TestCase):
         rows = report.collect(self.root, True, self.t)["sources"]["C|今天"]
         self.assertEqual({r["name"]: r["bytes"] for r in rows if r["bytes"]}, {"Chrome": 7 * GB})
 
+    def test_page_groups_same_source_with_plain_words(self):
+        """同一個來源只列一次、附白話說明；舊紀錄看不懂的名稱也換成現在的。"""
+        h, x = hour_start(self.t), self.m.store.db.execute
+        x("INSERT OR REPLACE INTO hour VALUES(?,?,?,?,?)", (h, "C", 9 * GB, 9 * GB, 3600))
+        for n, (name, folder, b) in enumerate((("WindowsApps", r"C:\Program Files\WindowsApps\OpenAI.Codex_26.1_x64__a", 2 * GB), ("Codex", r"C:\Users\u\.codex", GB), ("Zzz", r"C:\Zzz", MB))):
+            x("INSERT INTO src VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (h, "C", n, name, "", folder, b, 1, folder + "\\a", "", 0, b, None))
+        d = report.collect(self.root, True, self.t)
+        rows = {r["name"]: r for r in d["groups"]["C|今天"]}
+        self.assertEqual((rows["Codex"]["bytes"], len(rows["Codex"]["places"])), (3 * GB, 2))
+        self.assertIn("AI 工具", rows["Codex"]["about"])
+        self.assertIn("沒有內建說明", rows["Zzz"]["about"])          # 認不得就老實說
+        self.assertNotIn("WindowsApps", rows)
+        self.assertIsNone(d["usual"])                                 # 不到兩天，不說「平常」
+
+    def test_usual_day(self):
+        day = lambda m, c: dict(m=m, g=0, c=c)
+        self.assertEqual(report.usual([day(2, 1), day(4, 1), day(900, .1), day(50, 1)]), 3)   # 不算今天和大半天沒紀錄的日子
+
     # ---- 資料缺口 ----
     def test_overflow_is_recorded_with_time_and_disk(self):
         self.step(minutes=3)

@@ -3,6 +3,7 @@ import ctypes
 import ctypes.wintypes as w
 import threading
 
+from lang import tr
 from run import HERE
 
 ICON = HERE / "icon.ico"
@@ -66,6 +67,7 @@ class Tray:
     def __init__(self, on_open, on_stop, on_error=lambda e: None):
         self.on_open, self.on_stop, self.on_error = on_open, on_stop, on_error
         self.text, self.hwnd, self.shown, self.icon = "硬碟監測", None, False, None
+        self.en = False                        # 選單用英文
         self.ready = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True, name="tray")
         self.thread.start()
@@ -159,13 +161,13 @@ class Tray:
     def _menu(self):
         m, at = u.CreatePopupMenu(), w.POINT()
         try:
-            u.AppendMenuW(m, 0, OPEN, "打開硬碟監測")
+            u.AppendMenuW(m, 0, OPEN, tr("打開硬碟監測", self.en))
             u.SetMenuDefaultItem(m, OPEN, 0)
             u.AppendMenuW(m, 0x800, 0, None)
             for line in self.text.split("\n")[1:]:
                 u.AppendMenuW(m, 1, 0, line)
             u.AppendMenuW(m, 0x800, 0, None)
-            u.AppendMenuW(m, 0, STOP, "停止監測（圖示會消失）")
+            u.AppendMenuW(m, 0, STOP, tr("停止監測（圖示會消失）", self.en))
             u.GetCursorPos(ctypes.byref(at))
             u.SetForegroundWindow(self.hwnd)       # 不這樣做，點旁邊選單不會收起來
             pick = u.TrackPopupMenu(m, 0x182, at.x, at.y, 0, self.hwnd, None)

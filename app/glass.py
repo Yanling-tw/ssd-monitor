@@ -186,7 +186,8 @@ class Window:
     # 網頁送來的字 → 相當於按住視窗的哪個邊
     EDGES = dict(drag=2, left=10, right=11, top=12, topleft=13, topright=14, bottom=15, bottomleft=16, bottomright=17)
 
-    def __init__(self, title, size, url, profile, icon):
+    def __init__(self, title, size, url, profile, icon, wait="開啟中…"):
+        self.wait = wait
         self.url, self.profile, self.error, self.web, self.control, self.keep = url, str(profile), None, None, None, []
         self.moving = self.shown = self.solid = False   # solid：網頁有自己的背景，不需要透出桌面
         self.ring, self.closed = None, False            # closed：使用者自己關的，不是打不開
@@ -280,7 +281,7 @@ class Window:
         r, c = w.RECT(), Canvas(self.scale)
         u.GetClientRect(self.hwnd, ctypes.byref(r))
         c.begin(hdc)
-        c.text("開啟中…", 0, 0, r.right / self.scale, r.bottom / self.scale, 17, 0xFFFFFFFF if dark() else 0xFF14161B, align=1)
+        c.text(self.wait, 0, 0, r.right / self.scale, r.bottom / self.scale, 17, 0xFFFFFFFF if dark() else 0xFF14161B, align=1)
         c.end()
 
     def _from_page(self, _, args):

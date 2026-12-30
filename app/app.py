@@ -18,10 +18,11 @@ from pathlib import Path
 
 import ctl
 import glass
+import lang
 import popup
 import report
 import win
-from monitor import AI, BACK, DISKS, FIELDS, load_config, save_config
+from monitor import AI, BACK, DISKS, FIELDS, LANG, load_config, save_config
 from run import HERE, ROOT
 
 TITLE = "硬碟監測"
@@ -34,7 +35,7 @@ def state():
     live = ctl.running()
     cfg = load_config()
     disks = [dict(d, on=d["system"] or not cfg[DISKS] or d["vol"] in cfg[DISKS]) for d in win.volumes()]
-    return dict(live=live, autostart=ctl.autostart(), ai=cfg[AI], back=cfg[BACK], picture=PICTURE.is_file(), disks=disks, report=report.collect(ROOT, ctl.peek if live else False), clock=time.strftime("%H:%M"),
+    return dict(live=live, autostart=ctl.autostart(), ai=cfg[AI], lang=cfg[LANG], back=cfg[BACK], picture=PICTURE.is_file(), disks=disks, report=report.collect(ROOT, ctl.peek if live else False), clock=time.strftime("%H:%M"),
                 version=VERSION,
                 fields=[dict(key=k, value=cfg[k], default=f[0], min=f[1], max=f[2], step=f[3], unit=f[4], title=f[5], note=f[6])
                         for k, f in FIELDS.items()])
@@ -62,6 +63,20 @@ def set_disks(body):
 
 def set_ai(body):
     save_config({AI: body.get("on") is True})
+
+
+def set_lang(body):
+    """換語言。右下角圖示也要跟著換，所以請監測程式重讀設定。"""
+    save_config({LANG: body.get("to")})
+    if ctl.running():
+        win.Event("reload").set()
+
+
+def page():
+    """網頁內容，附上目前語言；英文才附對照表。"""
+    en = lang.english(load_config()[LANG])
+    words = json.dumps(lang.table(), ensure_ascii=False).replace("<", "\\u003c") if en else "null"
+    return (HERE / "app.html").read_text("utf-8").replace("/*EN*/null", words, 1).encode("utf-8")
 
 
 def set_back(body):
@@ -100,7 +115,7 @@ def notice(body):
                seconds=int(load_config()["通知停留_秒"]))
 
 
-ACTIONS = {"notice": notice, "clear": clear, "back": set_back, "disks": set_disks, "ai": set_ai, "start": lambda b: ctl.start(), "stop": lambda b: ctl.stop(), "config": configure,
+ACTIONS = {"notice": notice, "clear": clear, "back": set_back, "disks": set_disks, "ai": set_ai, "lang": set_lang, "start": lambda b: ctl.start(), "stop": lambda b: ctl.stop(), "config": configure,
            "autostart": lambda b: ctl.set_autostart(b.get("on") is True)}
 
 
@@ -130,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         if path == "/" and self.allowed(query):
-            return self.reply(200, (HERE / "app.html").read_bytes(), "text/html")
+            return self.reply(200, page(), "text/html")
         if path == "/api/state" and self.allowed(self.headers.get("X-Token", "")):
             return self.run(lambda: state())
         if path == "/api/picture" and PICTURE.is_file() and self.allowed(self.headers.get("X-Token", "")):
@@ -174,7 +189,8 @@ def bring_to_front():
     u.FindWindowW.argtypes = [w.LPCWSTR, w.LPCWSTR]
     u.ShowWindow.argtypes = [w.HWND, ctypes.c_int]
     u.SetForegroundWindow.argtypes = [w.HWND]
-    h = u.FindWindowW(glass.Window.CLASS, TITLE) or u.FindWindowW("Chrome_WidgetWin_1", TITLE)
+    h = u.FindWindowW(glass.Window.CLASS, None) or next(
+        filter(None, (u.FindWindowW("Chrome_WidgetWin_1", lang.tr(TITLE, en)) for en in (False, True))), None)
     if h:
         if u.IsIconic(w.HWND(h)):
             u.ShowWindow(h, 9)
@@ -192,7 +208,8 @@ def main():
         (ROOT / "data" / "url.txt").write_text(url, "utf-8")
     try:
         glass.dpi_aware()
-        glass.Window(TITLE, (1120, 880), url, profile / "glass", HERE / "icon.ico").run()
+        en = lang.english(load_config()[LANG])
+        glass.Window(lang.tr(TITLE, en), (1120, 880), url, profile / "glass", HERE / "icon.ico", lang.tr("開啟中…", en)).run()
     except (OSError, AttributeError) as e:  # 沒有 WebView2 就用瀏覽器開，外觀不同但功能一樣
         print("改用瀏覽器：", e, file=sys.stderr)
         browser(url, profile)

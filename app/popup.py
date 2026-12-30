@@ -10,6 +10,7 @@ import sys
 import time
 
 import glass
+import lang
 from glass import P, WNDCLASS, WNDPROC, g, k, u
 from run import HERE, command
 
@@ -175,11 +176,13 @@ class Popup:
 
     def __init__(self, data):
         glass.dpi_aware()
-        self.items = data["items"]
+        from monitor import LANG, load_config        # 只有通知自己的程式用得到，監測程式不用多載一份
+        self.en = lang.english(load_config()[LANG])
+        self.items = [{k: self.say(v) for k, v in i.items()} for i in data["items"]]
         self.now = time.strftime("%H:%M")
-        self.buttons = [["知道了", self.close, None]]
+        self.buttons = [[self.say("知道了"), self.close, None]]
         if data.get("report", True):
-            self.buttons.append(["打開硬碟監測", self.report, None])
+            self.buttons.append([self.say("打開硬碟監測"), self.report, None])
         self.hot, self.pressed = None, None
         dark = glass.dark()
         self.ink, self.ink2, self.fill, self.hair = (
@@ -194,7 +197,7 @@ class Popup:
         area = glass.work_area(u.MonitorFromPoint(w.POINT(0, 0), 1))
         self.wide, self.high = int(WIDTH * self.scale), int(self.height * self.scale)
         self.x, self.y = area.right - self.wide - int(16 * self.scale), area.bottom - self.high - int(16 * self.scale)
-        title = "硬碟監測：" + "；".join(i["title"] for i in self.items)
+        title = self.say("硬碟監測") + ": " + "; ".join(i["title"] for i in self.items)
         # 最上層、不進工作列、不搶焦點
         self.hwnd = u.CreateWindowExW(0x08000088, self.CLASS, title[:200], 0x80000000, self.x, self.y, self.wide, self.high, None, None, inst, None)
         if not self.hwnd:
@@ -214,6 +217,9 @@ class Popup:
         self.left = data.get("seconds", 0)
         if self.left:
             u.SetTimer(self.hwnd, 2, 200, None)
+
+    def say(self, text):
+        return lang.tr(text, self.en)
 
     def layout(self):
         """先量好每一段文字的高度。"""
@@ -254,7 +260,7 @@ class Popup:
                 c.text(self.now, WIDTH - PAD - 60, y + 2, 60, 20, 12, self.ink2, align=2)
             c.text(it["body"], left, by, WIDTH - left - PAD, bh + 2, 13, self.ink2)
         if self.more:
-            c.text(f"還有 {self.more} 則，在「警報」頁可以看到全部", left, self.more_y, WIDTH - left - PAD, 20, 12, self.ink2)
+            c.text(self.say(f"還有 {self.more} 則，在「警報」頁可以看到全部"), left, self.more_y, WIDTH - left - PAD, 20, 12, self.ink2)
         for i, (name, _, (x, y, wide, high)) in enumerate(self.buttons):
             main = i == len(self.buttons) - 1 and i
             top = (0xFF3D8DF2 if self.hot != i else 0xFF559DF6) if main else self.fill + (0x18000000 if self.hot == i else 0)

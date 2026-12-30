@@ -2,7 +2,7 @@
 
 在背景看著 Windows 的硬碟：每小時、每天、每週寫了多少，**是誰寫的**，SSD 還剩多少壽命，突然冒出大檔時提醒。
 
-*A tiny Windows background monitor for SSD wear: how much is written, by whom, drive health, and big-file alerts. Pure Python standard library, no admin rights, no network. The interface is in Traditional Chinese.*
+*A tiny Windows background monitor for SSD wear: how much is written, by whom, drive health, and big-file alerts. Pure Python standard library, no admin rights, no network. The interface is in English or Traditional Chinese and follows your Windows language.*
 
 ![總覽畫面（示範資料）](docs/overview.jpg)
 
@@ -14,7 +14,8 @@
 
 - **一句話結論**：打開就知道現在正不正常、要不要做什麼。畫面每分鐘自己更新。
 - **寫入量**：Windows 記錄實際送到硬碟的量，分每小時、每日、每週。資料不完整的時段會標出來，不會當成零。
-- **誰寫的**：程式、資料夾、檔案位置和時間；Chrome 擴充功能會顯示名稱。分成「已確認／推估／未知」，不硬猜。
+- **誰寫的**：程式、資料夾、檔案位置和時間；Chrome 擴充功能會顯示名稱。每個來源都附一句白話說明（內建，不用 AI）。找不到來源的會照實說，不硬猜。
+- **中文和英文**：跟著 Windows 的顯示語言，也可以在「設定」切換。
 - **SSD 健康度**：累計寫入、剩餘壽命、溫度、照目前速度還能用多久（NVMe）。
 - **警報**：大檔、資料夾暴增、每小時與每天寫入量、溫度與健康度。門檻都能調。
 - **後來怎麼了**：大檔標示還在、在回收桶、已移走、已刪除，或在重開機期間消失。
@@ -103,6 +104,7 @@ python -B tests\test_all.py
 python -B tests\test_app.py
 python -B tests\test_mcp.py
 python -B tests\test_tray.py
+python -B tests\test_lang.py
 ```
 
 以上不會碰真實紀錄。`tests\live_delete.py` 會真的寫檔、刪檔（只動自己建的測試檔）。
@@ -114,6 +116,8 @@ python -B tests\test_tray.py
 | `app/tracker.py` | 檔案變動換算成誰寫了多少 |
 | `app/store.py`、`app/report.py` | 紀錄與整理 |
 | `app/app.py`、`app/app.html` | 畫面 |
+| `app/about.py` | 來源和程式的白話說明 |
+| `app/lang.py`、`app/en.json` | 中英文切換與對照表 |
 | `app/glass.py` | 毛玻璃視窗 |
 | `app/tray.py`、`app/popup.py` | 右下角圖示與警報視窗 |
 | `app/mcp_server.py` | 給 AI 的查詢介面 |

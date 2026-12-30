@@ -7,14 +7,13 @@ import time
 from collections import defaultdict
 from contextlib import closing
 
-from monitor import ENDED, GB, LOSS, PAGEFILE, ROOT, clock, load_config, mask, size_text
+import about
+from about import KNOWN, OTHER
+from monitor import ENDED, GB, LOSS, ROOT, clock, load_config, mask, size_text
 from store import Store, day_start, hour_start
-from tracker import RESERVED, share
+from tracker import PAGEFILE, RESERVED, classify, share
 
 HM = "%H:%M"
-# 程式檔名 → 「誰寫的」裡面，用資料夾認出來的來源名稱
-KNOWN = {"chrome.exe": "Chrome", "msedge.exe": "Edge", "msedgewebview2.exe": "Edge", "antigravity.exe": "Antigravity", "claude.exe": "Claude",
-         "codex.exe": "Codex", "chatgpt.exe": "Codex", "steam.exe": "Steam", "avp.exe": "卡巴斯基", "googledrivefs.exe": "Google 雲端硬碟"}
 
 
 def periods(kind, now):
@@ -59,8 +58,8 @@ def rows_of(st, t0, vol=None):
             r[10] = n
         for r in rows:
             r[10] = r[5] if r[10] is None else r[10]
-            if r[2] == r[1] + ":":
-                r[2] = r[1] + " 槽最外層的檔案"
+            if r[2] not in (PAGEFILE, OTHER) and r[4][1:2] == ":":         # 舊紀錄也用現在的名稱，例如「WindowsApps」其實是 Codex
+                r[2] = classify((r[7] or "").rpartition("\\")[0] or r[4])[0]
             out.append(r)
     return out
 
@@ -86,6 +85,25 @@ def sources(rows, exts, limit=15):
     return out
 
 
+def groups(rows, exts, limit=20):
+    """給畫面看的排行：同一個來源不管寫在幾個資料夾都合成一列，附白話說明和主要位置。"""
+    total = {}
+    for _, _, name, ext, folder, _, _, top, prog, freed, real, _ in rows:
+        if not real:
+            continue
+        r = total.setdefault((name, ext), [0, 0, set(), {}])
+        r[0] += real
+        r[1] += min(freed or 0, real)
+        r[2].update(p for p in (prog or "").split("、") if p)
+        p = r[3].setdefault(folder, [0, top or folder, 0])
+        p[0] += real
+        if real > p[2]:
+            p[1], p[2] = top or folder, real
+    return [dict(name=f"{name} 擴充功能「{exts.get(ext) or ext}」" if ext else name, bytes=b, freed=freed, prog="、".join(sorted(progs)), about=about.source(name, ext),
+                 places=[dict(path=mask(top), bytes=n) for n, top, _ in sorted(places.values(), key=lambda p: -p[0])[:5] if top])
+            for (name, ext), (b, freed, progs, places) in sorted(total.items(), key=lambda x: -x[1][0])[:limit]]
+
+
 def belongs(exe, name, prog):
     """這筆紀錄跟某個程式有沒有關係：當時正開著檔案，或檔案在它自己的資料夾。"""
     if exe in (prog or "").split("、"):
@@ -104,7 +122,7 @@ def programs(st, rows, t0, total):
     output = dict(st.db.execute("SELECT name,SUM(bytes) FROM proc WHERE ts>=? GROUP BY name", (t0,)))
     top = sorted(names, key=lambda n: (-guess[n], -output.get(n, 0)))[:12]
     top += [n for n in sorted(output, key=lambda n: -output[n])[:6] if n not in top]
-    return [dict(name=n, bytes=guess[n], output=output.get(n, 0), over=output.get(n, 0) > total) for n in top if guess[n] or output.get(n)]
+    return [dict(name=n, about=about.program(n), bytes=guess[n], output=output.get(n, 0), over=output.get(n, 0) > total) for n in top if guess[n] or output.get(n)]
 
 
 def when(t0, t1):
@@ -216,6 +234,12 @@ def recent(rows, least):
     return rows[min(first, len(rows) - least):]
 
 
+def usual(days):
+    """平常一天寫多少：今天以外、大半天都有紀錄的日子平均。不到 2 天就不說。"""
+    full = [r["m"] + r["g"] for r in days[:-1] if (r["c"] or 0) >= .5]
+    return sum(full) / len(full) if len(full) > 1 else None
+
+
 def losses(st, t0):
     """資料不完整的時段，新的在前。"""
     return [dict(vol=v, why=LOSS.get(why, why), kind=why, time=when(a, b), minutes=max(1, round((b - a) / 60))) for a, b, v, why in
@@ -289,7 +313,7 @@ def _collect(st, cfg, root, live, now):
         for kind, least in (("hour", 24), ("day", 7), ("week", 4)):
             charts[vol][kind] = recent([dict(x=s, full=f, m=m, g=g, c=cover(st, vol, a, b, first, now)) for a, b, s, f in periods(kind, now)
                                         for m, g in [st.total(vol, a, b)]], least)
-    today, src, seen, procs = day_start(now), {}, {}, {}
+    today, src, group, seen, procs = day_start(now), {}, {}, {}, {}
     rows = rows_of(st, today - 29 * 86400)
     for name, t0 in spans(now):
         part, whole = [r for r in rows if r[0] >= hour_start(t0)], 0
@@ -297,6 +321,7 @@ def _collect(st, cfg, root, live, now):
             mine = [r for r in part if r[1] == vol]
             tot = st.db.execute("SELECT COALESCE(SUM(bytes),0) FROM hour WHERE vol=? AND ts>=?", (vol, t0)).fetchone()[0]
             src[f"{vol}|{name}"] = sources(mine, exts)
+            group[f"{vol}|{name}"] = groups(mine, exts)
             sure = sum(r[10] for r in mine if r[2] == PAGEFILE)
             seen[f"{vol}|{name}"] = tot, min(tot, sum(r[10] for r in mine)), min(tot, sure)
             whole += tot
@@ -310,7 +335,7 @@ def _collect(st, cfg, root, live, now):
         life=life(st, smart, cfg, now), tbw=cfg["SSD保固寫入量_TB"],
         today=sum(st.total(system, today, today + 90000)), since=clock(first), first_day=first > today,
         limits=dict(hour=cfg["C槽一小時寫入警報_GB"], day=cfg["C槽一天寫入警報_GB"]),
-        charts=charts, sources=src, seen=seen, procs=procs,
+        charts=charts, sources=src, groups=group, usual=usual(charts[system]["day"]), seen=seen, procs=procs,
         alerts=[dict(t=clock(t), title=a, body=b) for t, a, b in
                 st.db.execute("SELECT ts,title,body FROM alert ORDER BY ts DESC LIMIT 30")],
         big=big_files(st), disks=disks, data_disk=root.drive,

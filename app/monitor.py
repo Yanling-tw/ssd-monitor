@@ -14,15 +14,15 @@ import traceback
 from collections import defaultdict, deque
 from pathlib import Path
 
+import lang
 import win
 from run import HERE, ROOT, command
 from store import Store, day_of, day_start, hour_start
-from tracker import KEEP_FILES, SITE, Tracker
+from about import OTHER
+from tracker import KEEP_FILES, PAGEFILE, SITE, Tracker
 
 TICK = 60
 KEEP_SRC = 25
-OTHER = "其他零星檔案"
-PAGEFILE = "Windows 分頁檔（記憶體不夠用時寫入）"
 NAP = 180                                        # 超過這麼久沒醒來，代表電腦睡眠過
 # 資料缺口的種類。total：連總寫入量都受影響；其他只影響「誰寫的」
 LOSS = {"overflow": "檔案變動太多，漏接了一部分", "watch": "監看中斷", "sleep": "電腦睡眠", "counter": "讀不到硬碟計數器"}
@@ -39,9 +39,9 @@ FIELDS = {
     "紀錄保留天數": (90, 7, 365, 1, "天", "紀錄保留", "超過的舊紀錄會自動清掉"),
     "多久存檔一次_分鐘": (30, 10, 60, 5, "分鐘", "存檔間隔", "越長越省硬碟，當機時最多少這段時間的紀錄"),
 }
-AI, DISKS, BACK = "允許AI查詢", "監測磁碟", "背景"
+AI, DISKS, BACK, LANG = "允許AI查詢", "監測磁碟", "背景", "語言"
 BACKS = ("彩色", "透明", "圖片")
-DEFAULTS = {**{k: f[0] for k, f in FIELDS.items()}, AI: False, DISKS: [], BACK: BACKS[0]}  # 監測磁碟：空的代表全部
+DEFAULTS = {**{k: f[0] for k, f in FIELDS.items()}, AI: False, DISKS: [], BACK: BACKS[0], LANG: lang.CHOICES[0]}  # 監測磁碟：空的代表全部
 ENDED = ("deleted", "replaced", "off", "reboot")  # 大檔已經不在的幾種狀態，之後不用再查
 
 
@@ -57,6 +57,7 @@ def clean_config(user):
             pass
     cfg[AI] = user.get(AI) is True
     cfg[BACK] = user[BACK] if user.get(BACK) in BACKS else BACKS[0]
+    cfg[LANG] = user[LANG] if user.get(LANG) in lang.CHOICES else lang.CHOICES[0]
     if isinstance(user.get(DISKS), list):
         cfg[DISKS] = [v for v in user[DISKS] if isinstance(v, str) and len(v) == 1 and "A" <= v <= "Z"]
     return cfg
@@ -656,7 +657,8 @@ def main():
 def loop(m, tray, stop, save, saved, reload, peek, peeked, live):
     due = time.monotonic() + TICK
     while True:
-        tray.say(m.summary())
+        tray.en = lang.english(m.cfg[LANG])
+        tray.say(lang.tr(m.summary(), tray.en))
         r = win.wait_any((stop, save, m.wake, reload, peek), due - time.monotonic())
         if r == 0:
             m.close()
