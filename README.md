@@ -92,7 +92,7 @@ Get-FileHash .\ssd-monitor-1.3.1.exe
 ## 做不到的事
 
 - **看不到 SSD 內部真正寫了多少（NAND 寫入量）**。寫入量是 Windows 送到硬碟的量，累計寫入是 SSD 自己回報的主機寫入量，兩者都不含 SSD 內部整理。
-- 「誰寫的」是從檔案變大推估，再跟硬碟計數器每分鐘對帳，超出的不算。直接改寫舊檔內容看不出是誰，會列為「未知」；如果同一分鐘剛好有別的檔案在預留空間，可能算到那個檔案頭上。
+- 「誰寫的」是從檔案變大推估，再跟硬碟計數器每分鐘對帳，超出的不算。直接改寫舊檔內容看不出是誰，會列為「找不到來源」；如果同一分鐘剛好有別的檔案在預留空間，可能算到那個檔案頭上。
 - 「當時開著檔的程式」不能證明一定是它寫的。要百分之百確認，得用系統管理員權限追蹤，這個工具刻意不要求。
 - 監測關閉期間的量是用前後累計相減得到。重開機過的話，系統碟用 SSD 自己的累計，其他磁碟只有開機後的量，可能偏低。
 - 只知道檔案何時被刪，不知道是誰刪的。刪除會還你空間，但不會還 SSD 壽命。
@@ -147,6 +147,14 @@ python pack.py
 - `python -B tests\test_packed.py` 會實際執行壓縮檔版和單一 exe（含更新）。
 
 原始碼版和打包版可以放在同一台電腦，但同時只能有一份在監測，兩邊的紀錄也分開。
+
+## English quick start
+
+1. Download `ssd-monitor-<version>.exe` from **Releases** and put it in a permanent folder, ideally on a hard disk rather than the SSD.
+2. Open it. The first run creates a folder next to it for the program and its records (about 30 MB).
+3. Press **Start monitoring** at the top right. In **Settings**, enter your SSD's warranty limit (TBW) if you want a lifetime estimate.
+
+Tested on Windows 10 22H2 only. The exe is not code-signed, so Windows or your antivirus may warn you; compare its SHA256 with the one on the Releases page. "Who wrote it" is estimated from file growth and checked against disk counters, not measured per program. It never deletes, moves or stops anything, and it never connects to the internet.
 
 ## 授權
 
