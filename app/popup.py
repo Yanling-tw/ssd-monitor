@@ -14,7 +14,7 @@ import lang
 from glass import P, WNDCLASS, WNDPROC, g, k, u
 from run import HERE, command
 
-WIDTH, PAD, RADIUS, SHOWN, LINES = 392, 18, 24, 3, 5   # 一次最多列 3 則，每則內文最多 5 行
+WIDTH, PAD, RADIUS, SHOWN, LINES = 392, 18, 24, 3, 5   # 一次最多列 3 則，每則內文最多 5 行；只有一則時放寬到 10 行，看得到建議
 gp = ctypes.WinDLL("gdiplus", winmode=0x800)
 F = ctypes.c_float
 
@@ -61,7 +61,7 @@ class Canvas:
         self.formats = []
         for align in (0, 1, 2):
             f = P()
-            gp.GdipCreateStringFormat(0, 0, ctypes.byref(f))
+            gp.GdipCreateStringFormat(0x2000, 0, ctypes.byref(f))   # 放不下的整行不畫，不會只露出半行
             gp.GdipSetStringFormatAlign(f, align)
             gp.GdipSetStringFormatTrimming(f, 3)
             gp.GdipSetStringFormatLineAlign(f, 1 if align == 1 else 0)
@@ -226,10 +226,10 @@ class Popup:
         dc = g.CreateCompatibleDC(None)
         self.c.begin(dc)
         left, y, self.blocks = PAD + 50, PAD - 2, []
-        line = self.c.measure("字", 100, 13)
+        line, lines = self.c.measure("字", 100, 13), LINES if len(self.items) > 1 else 2 * LINES
         for it in self.items[-SHOWN:]:
             th = min(self.c.measure(it["title"], WIDTH - left - PAD - 46, 15, True), 48)
-            bh = min(self.c.measure(it["body"], WIDTH - left - PAD, 13), line + (LINES - 1) * 17.6) if it["body"] else 0
+            bh = min(self.c.measure(it["body"], WIDTH - left - PAD, 13), line + (lines - 1) * 17.6) if it["body"] else 0
             self.blocks.append((it, y, th, y + th + 1, bh))
             y += max(th + 1 + bh, 40) + 14
         self.more = len(self.items) - len(self.blocks)

@@ -115,12 +115,12 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
     <details><summary>用表格看數字</summary><div class="scroll" id="ctable"></div></details></div>
 </section>
 <section id="p-src">
-  <div class="card glass"><h2>哪些程式寫最多</h2><p class="sub">數字是大約值。點程式看檔案位置和時間。</p>
-    <div class="bar"><div class="seg" id="span" role="group" aria-label="期間"></div><button class="btn soft" id="copy" type="button">複製摘要</button></div><div class="scroll" id="progs"></div>
-    <p class="sub">同一個檔案可能有好幾個程式開著，所以這些數字不能相加。</p></div>
   <div class="card glass"><h2>寫的是什麼</h2><p class="sub" id="ss"></p>
-    <div class="bar"><div class="seg" id="svol" role="group" aria-label="磁碟"></div></div>
+    <div class="bar"><div class="seg" id="span" role="group" aria-label="期間"></div><div class="seg" id="svol" role="group" aria-label="磁碟"></div><button class="btn soft" id="copy" type="button">複製摘要</button></div>
     <div class="parts" id="parts" role="img"></div><div class="lg" id="plg"></div><p class="sub" id="pnote"></p><div class="scroll" id="src"></div></div>
+  <div class="card glass"><h2>哪些程式寫最多</h2><p class="sub" id="ps"></p>
+    <div class="scroll" id="progs"></div>
+    <p class="sub">同一個檔案可能有好幾個程式開著，所以這些數字不能相加。</p></div>
   <div class="card glass"><details style="margin:0"><summary>工程師參考：程式的總輸出（不是硬碟寫入量）</summary><div class="note" id="outnote"></div><div class="scroll" id="procs"></div></details></div>
 </section>
 <section id="p-alert">
@@ -268,7 +268,8 @@ function src(){
  $("ss").textContent=`${S.span}監測期間，${VN[S.svol]}實際寫入 ${size(tot)}。`;
  $("parts").replaceChildren(...bits.filter(b=>b[1]>0).map(b=>{const i=el("i",{class:b[2]?"":"hatch"});i.style.flex=b[1]/tot;if(b[2])i.style.background=b[2];return i}));$("parts").setAttribute("aria-label",bits.map(b=>`${b[0]} ${size(b[1])}`).join("，"));
  $("plg").replaceChildren(...bits.map(b=>{const i=el("i",{class:b[2]?"":"hatch"});if(b[2])i.style.background=b[2];return el("span",{},i,`${b[0]} ${b[1]>0?size(b[1]):"0"}`)}));
- $("pnote").textContent="找不到來源的，多半是程式直接改舊檔的內容，或系統自己的紀錄。點一列看位置。";
+ $("ps").textContent=`${S.span}，所有磁碟。數字是大約值，點程式看檔案位置和時間。`;
+ $("pnote").textContent="下面每一項都是大約值。找不到來源的，多半是程式直接改舊檔的內容，或系統自己的紀錄。點一列看位置。";
  $("src").replaceChildren(table([["來源"],["約寫入","n"]],rows.map(r=>[who(r.name,r.about,b=>place(b,r)),[size(r.bytes),r.bytes]]),"src",t=>{const b=[...t.querySelectorAll(".who")].find(x=>x.dataset.name==S.place),r=rows.find(r=>r.name==S.place);if(b&&r)place(b,r)}));
  const P=D.procs[S.span],by=P.rows.filter(p=>p.bytes>0);
  $("progs").replaceChildren(table([["程式"],["約寫入","n"]],by.map(p=>[who(p.name,p.about,b=>open(b,p.name)),[size(p.bytes),p.bytes]]),"progs",t=>{const b=[...t.querySelectorAll(".who")].find(x=>x.dataset.name==S.open);if(b)open(b,S.open,true)}));
