@@ -354,7 +354,6 @@
 "資料不完整，不等於沒寫入": "Incomplete data, not the same as no writes",
 "資料夾一小時內變大 {}": "A folder grew by {} within an hour",
 "資料夾暴增": "Folder surge",
-"資料完整嗎": "Is the data complete?",
 "資料完整度": "Coverage",
 "資料錯誤累計 {} 次": "{} data errors in total",
 "超過的舊紀錄會自動清掉": "Older history is removed automatically",
@@ -422,5 +421,19 @@
 "警報線是每天 {} GB。這一小時的主要來源：": "The limit is {} GB a day. Main sources this hour:",
 "建議先備份重要資料。": "Back up important data first.",
 "監測有一部分停了": "Part of the monitoring stopped",
-"請先執行「停止監測」，再執行「開始監測」。": "Press “Stop monitoring”, then “Start monitoring”."
+"請先執行「停止監測」，再執行「開始監測」。": "Press “Stop monitoring”, then “Start monitoring”.",
+"正常監測": "Running normally",
+"大量寫入": "Heavy writing",
+"找來源": "Finding the source",
+"沒在監測": "Not monitoring",
+"今天寫入 {}，最近一小時約 {}": "{} written today, about {} in the last hour",
+"最近一小時約寫入 {}，警報線 {} GB": "About {} written in the last hour. Alert at {} GB",
+"越靠近中心、球越大，今天寫得越多": "Closer to the center and bigger means more written today",
+"按右上角「開始監測」。目前顯示 {} 以前的資料。": "Press “Start monitoring” at the top right. Showing data from before {}.",
+"滑鼠靠近會散開，點一下看數字": "Move the mouse close to scatter it. Click to see the number",
+"狀態動畫，點一下看今天寫入多少": "Status animation. Click to see how much was written today",
+"粒子動畫": "Particle animation",
+"首頁的銀河、黑洞等狀態畫面。關掉就改用文字顯示，更省電": "The galaxy, black hole and other status scenes on the home page. Turn it off to use text instead and save power",
+"動畫已打開": "Animation is on",
+"動畫已關閉": "Animation is off"
 }

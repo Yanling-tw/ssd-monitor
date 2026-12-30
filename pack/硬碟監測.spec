@@ -27,6 +27,6 @@ def exe(script, name, text, console, datas=()):
     return [e, a.binaries, a.datas]
 
 
-COLLECT(*exe("main.py", "硬碟監測", "硬碟監測", False, [(str(APP / "app.html"), "."), (str(APP / "en.json"), "."), (str(APP / "icon.ico"), "."), (str(ROOT / "VERSION"), ".")]),
+COLLECT(*exe("main.py", "硬碟監測", "硬碟監測", False, [(str(APP / "app.html"), "."), (str(APP / "cosmos.js"), "."), (str(APP / "en.json"), "."), (str(APP / "icon.ico"), "."), (str(ROOT / "VERSION"), ".")]),
         *exe("mcp_server.py", "ssd-monitor-mcp", "硬碟監測：給 AI 的查詢介面（只能讀取）", True),
         name="硬碟監測", upx=False)
